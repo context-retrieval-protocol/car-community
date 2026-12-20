@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/context-retrieval-protocol/car-community/discussions
+    about: Ask questions and discuss ideas in Discussions.
+  - name: Report a security vulnerability
+    url: https://github.com/context-retrieval-protocol/car-community/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue.
