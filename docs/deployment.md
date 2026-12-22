@@ -54,6 +54,10 @@ REST and MCP requests count together. Each caller may make 60 requests a minute 
 | `node dist/scripts/migrate.js` | Database migrations |
 | `node dist/scripts/seed-examples.js` | Imports the example content |
 
+## Portal
+
+The service serves the built portal from `/` (the folder in `PORTAL_DIST`; the image sets it). Any address that is not `/v1`, `/mcp`, `/healthz` or `/readyz` and asks for HTML gets the portal's page, which then shows the right screen, so portal addresses can be bookmarked and shared. The portal reads the same REST API as everyone else, with the same sign-in, visibility and rate limits. The licenses of the fonts it carries are served at `/licenses/`.
+
 ## Health
 
 | Path | Answers 200 when |
