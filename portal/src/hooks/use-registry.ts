@@ -1,5 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
-import { type AuthorityFilters, type AuthoritySummary, type DomainEntry, type VersionEntry } from "@/services/registry.service";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type AuthorityFilters,
+  type AuthoritySummary,
+  type DomainEntry,
+  type RoleAssignment,
+  type RoleAssignmentInput,
+  type VersionEntry,
+} from "@/services/registry.service";
 import { useRegistryService } from "@/services/registry-context";
 import { usePagedQuery } from "./use-paged-query";
 
@@ -10,6 +17,7 @@ export const registryKeys = {
   endpoints: (authorityId: string) => ["authority", authorityId, "endpoints"] as const,
   versions: (authorityId: string) => ["authority", authorityId, "versions"] as const,
   domains: () => ["domains"] as const,
+  roleAssignments: () => ["role-assignments"] as const,
 };
 
 export function useAuthorities(filters: AuthorityFilters) {
@@ -39,4 +47,27 @@ export function useVersions(authorityId: string) {
 export function useDomains() {
   const service = useRegistryService();
   return usePagedQuery<DomainEntry>(registryKeys.domains(), (cursor) => service.listDomains(cursor));
+}
+
+export function useRoleAssignments() {
+  const service = useRegistryService();
+  return usePagedQuery<RoleAssignment>(registryKeys.roleAssignments(), (cursor) => service.listRoles(cursor));
+}
+
+export function useAssignRole() {
+  const service = useRegistryService();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RoleAssignmentInput) => service.assignRole(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: registryKeys.roleAssignments() }),
+  });
+}
+
+export function useRemoveRole() {
+  const service = useRegistryService();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (assignmentId: string) => service.removeRole(assignmentId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: registryKeys.roleAssignments() }),
+  });
 }

@@ -22,4 +22,19 @@ The registry reads its configuration from environment variables when it starts. 
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none | OpenTelemetry collector. When set, traces and metrics are exported over OTLP. Other standard `OTEL_*` variables apply. |
 | `OTEL_SERVICE_NAME` | `car-community` | Service name in telemetry and logs |
 
+## Sign-in
+
+Sign-in is off until `OIDC_ISSUER` is set: every caller is then anonymous, and only discovery is possible (while anonymous discovery is on). [deployment.md](deployment.md#sign-in-and-roles) explains how to set it up.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `OIDC_ISSUER` | none | The organization's OpenID Connect provider, exactly as it names itself (`iss`), for example `https://login.example.org/realms/main`. Plain `http` is accepted only on localhost. |
+| `OIDC_CLIENT_ID` | none | The portal's client at the provider. Required with `OIDC_ISSUER`. |
+| `OIDC_CLIENT_SECRET` | none | Only for a confidential client. A public client signs in with PKCE alone. |
+| `OIDC_SCOPES` | `openid profile email` | Scopes the portal asks for. Add the provider's groups scope if it sends groups only when asked. |
+| `OIDC_GROUPS_CLAIM` | `groups` | The claim that lists a person's or agent's groups. A dotted path reads a nested claim (`realm_access.roles`). |
+| `OIDC_AUDIENCE` | `PUBLIC_URL` | The audience agents' access tokens must name. Tokens for any other audience are refused. |
+| `SESSION_TTL_HOURS` | `8` | How long a portal session lasts before the person signs in again (1 to 168) |
+| `INITIAL_ADMINISTRATOR_GROUP` | none | A group given the administrator role at start while no group holds it, so the first administrator can sign in and assign the rest |
+
 `.env.example` holds values for the local Docker Compose stack.

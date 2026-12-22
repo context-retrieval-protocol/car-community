@@ -46,6 +46,18 @@ jobs:
         env:
           PGPASSWORD: car
         run: psql -h localhost -p 55432 -U car -d car -f docker/postgres/init.sql
+      - name: Start Keycloak for the sign-in tests
+        run: |
+          docker run -d --name keycloak -p 8180:8180 \
+            -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
+            -v "$PWD/docker/keycloak/car-realm.json:/opt/keycloak/data/import/car-realm.json:ro" \
+            quay.io/keycloak/keycloak:26.4 start-dev --import-realm --http-port=8180
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8180/realms/car/.well-known/openid-configuration > /dev/null && exit 0
+            sleep 3
+          done
+          docker logs keycloak
+          exit 1
       - run: npm test
       - run: npm run build
       - name: Build the image

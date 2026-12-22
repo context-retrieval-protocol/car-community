@@ -1,5 +1,7 @@
 import { Outlet, type RouteObject } from "react-router";
 import { AppShell } from "@/components/common/layout/AppShell";
+import { RequireRole } from "@/components/common/layout/RequireRole";
+import { AccessPage } from "@/pages/access/AccessPage";
 import { AuthoritiesPage } from "@/pages/authorities/AuthoritiesPage";
 import { AuthorityLayout } from "@/pages/authority/AuthorityLayout";
 import { DescriptionTab } from "@/pages/authority/DescriptionTab";
@@ -10,6 +12,7 @@ import { SemanticModelTab } from "@/pages/authority/SemanticModelTab";
 import { ConnectPage } from "@/pages/connect/ConnectPage";
 import { DomainsPage } from "@/pages/domains/DomainsPage";
 import { NotFoundPage } from "@/pages/not-found/NotFoundPage";
+import { SignInFailedPage } from "@/pages/sign-in-failed/SignInFailedPage";
 import { MENU, REGISTRY_TITLE } from "./menu";
 
 /** Every portal page. Addresses are built with lib/paths.ts; keep the two in step. */
@@ -35,6 +38,15 @@ export const routes: RouteObject[] = [
       },
       { path: "domains", element: <DomainsPage /> },
       { path: "connect", element: <ConnectPage /> },
+      {
+        path: "access",
+        element: (
+          <RequireRole minimum="administrator" title="Access">
+            <AccessPage />
+          </RequireRole>
+        ),
+      },
+      { path: "sign-in-failed", element: <SignInFailedPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

@@ -28,15 +28,28 @@ interface FetchResult<T> {
 
 /** Waits for a client call and returns its data, or throws an ApiError carrying the registry's problem. */
 export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
+  const result = await settle(request);
+  if (result.data === undefined) throw failure(result);
+  return result.data;
+}
+
+/** The same, for operations that answer with no body (204). */
+export async function unwrapEmpty(request: Promise<FetchResult<unknown>>): Promise<void> {
+  await settle(request);
+}
+
+async function settle<T>(request: Promise<FetchResult<T>>): Promise<FetchResult<T>> {
   let result: FetchResult<T>;
   try {
     result = await request;
   } catch (cause) {
     throw ApiError.network(cause);
   }
-  if (result.error !== undefined || result.data === undefined) {
-    const problem = typeof result.error === "object" && result.error !== null ? (result.error as Partial<Problem>) : {};
-    throw new ApiError(result.response.status, problem);
-  }
-  return result.data;
+  if (result.error !== undefined || !result.response.ok) throw failure(result);
+  return result;
+}
+
+function failure(result: FetchResult<unknown>): ApiError {
+  const problem = typeof result.error === "object" && result.error !== null ? (result.error as Partial<Problem>) : {};
+  return new ApiError(result.response.status, problem);
 }

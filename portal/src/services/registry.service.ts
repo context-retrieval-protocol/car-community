@@ -1,5 +1,5 @@
 import type { components } from "@/generated/contract";
-import { type RegistryClient, unwrap } from "./registry-client";
+import { type RegistryClient, unwrap, unwrapEmpty } from "./registry-client";
 
 type Schemas = components["schemas"];
 export type Cad = Schemas["Cad"];
@@ -20,6 +20,9 @@ export type VerificationClaim = Verification["claim"];
 export type DefinitionSummary = Schemas["DefinitionSummary"];
 export type Visibility = Schemas["Visibility"];
 export type Origin = Schemas["Origin"];
+export type RoleAssignment = Schemas["RoleAssignment"];
+export type RoleAssignmentInput = Schemas["RoleAssignmentInput"];
+export type RoleAssignmentPage = Schemas["RoleAssignmentPage"];
 
 /** The completeness flag, total and cursor every list page carries. */
 export interface Page<T> {
@@ -39,7 +42,7 @@ export interface AuthorityFilters {
 /** Items per request; the contract allows up to 100. */
 export const PAGE_SIZE = 50;
 
-/** The registry's read operations, one method per contract operation. Pages and hooks never call the client directly. */
+/** The registry's operations, one method per contract operation. Pages and hooks never call the client directly. */
 export class RegistryService {
   constructor(private readonly client: RegistryClient) {}
 
@@ -73,5 +76,17 @@ export class RegistryService {
 
   listDomains(cursor?: string): Promise<DomainPage> {
     return unwrap(this.client.GET("/v1/domains", { params: { query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } } }));
+  }
+
+  listRoles(cursor?: string): Promise<RoleAssignmentPage> {
+    return unwrap(this.client.GET("/v1/role-assignments", { params: { query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } } }));
+  }
+
+  assignRole(input: RoleAssignmentInput): Promise<RoleAssignment> {
+    return unwrap(this.client.POST("/v1/role-assignments", { body: input }));
+  }
+
+  async removeRole(assignmentId: string): Promise<void> {
+    await unwrapEmpty(this.client.DELETE("/v1/role-assignments/{assignmentId}", { params: { path: { assignmentId } } }));
   }
 }

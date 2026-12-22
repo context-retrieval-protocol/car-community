@@ -47,9 +47,25 @@ UPDATE settings SET anonymous_discovery = true WHERE id = 1;
 
 Running instances pick the change up within five seconds.
 
+## Sign-in and roles
+
+People sign in to the portal with the organization's OpenID Connect provider; agents and automation send OAuth access tokens issued for this registry. The registry stores no passwords or API keys, and keeps only each person's name, email and group names. Sign-in is off until `OIDC_ISSUER` is set ([configuration.md](configuration.md#sign-in)).
+
+At the provider:
+
+1. Register a client for the portal, using the authorization code flow with PKCE. Its redirect address is `<PUBLIC_URL>/auth/callback`; its address after sign-out is `<PUBLIC_URL>/`.
+2. Put the person's groups in a claim (`groups` unless `OIDC_GROUPS_CLAIM` says otherwise), in the ID token and the access token.
+3. Give access tokens for agents this registry as audience (`OIDC_AUDIENCE`, by default `PUBLIC_URL`), and offer the scopes `car.read`, `car.publish`, `car.review` and `car.admin`.
+
+Roles come from groups. An administrator gives a group a role on the Access page (or `POST /v1/role-assignments`); a publisher role applies to one namespace. Set `INITIAL_ADMINISTRATOR_GROUP` for the first start: while no group is administrator, that group becomes one, and the audit log records it as `system:start`. The registry always keeps one administrator group.
+
+An agent holds the role of its groups, but never more than its token's scopes allow, and the scopes never give more than the role. A token that is not valid for this registry is refused with 401, whose `WWW-Authenticate` header points to `/.well-known/oauth-protected-resource`; MCP clients read the provider's address there.
+
+Portal sessions last `SESSION_TTL_HOURS`. The session cookie is HttpOnly and SameSite=Lax, and over HTTPS also Secure with the `__Host-` prefix. A change made with it is accepted only from the registry's own pages (its `Origin` is `PUBLIC_URL` or one of `CORS_ORIGINS`). Signing out ends the registry's session and, when the provider offers it, the provider's too.
+
 ## MCP endpoint
 
-Agents connect to `/mcp` over Streamable HTTP. With `MCP_HOST` set, the same endpoint also answers at the root of that hostname, so agents can be given `https://mcp.example.org/`. The server speaks MCP 2026-07-28 and, for older clients, 2025-11-25 without sessions. It keeps no state between requests, so it scales with the service. It follows the same access rule as REST discovery: readers, or anyone while anonymous discovery is on.
+Agents connect to `/mcp` over Streamable HTTP. With `MCP_HOST` set, the same endpoint also answers at the root of that hostname, so agents can be given `https://mcp.example.org/`. The server speaks MCP 2026-07-28 and, for older clients, 2025-11-25 without sessions. It keeps no state between requests, so it scales with the service. It follows the same access rule as REST discovery: readers, or anyone while anonymous discovery is on. Agents sign in with a bearer token, as for REST.
 
 ## Rate limits
 
@@ -66,7 +82,7 @@ REST and MCP requests count together. Each caller may make 60 requests a minute 
 
 ## Portal
 
-The service serves the built portal from `/` (the folder in `PORTAL_DIST`; the image sets it). Any address that is not `/v1`, `/mcp`, `/healthz` or `/readyz` and asks for HTML gets the portal's page, which then shows the right screen, so portal addresses can be bookmarked and shared. The portal reads the same REST API as everyone else, with the same sign-in, visibility and rate limits. The licenses of the fonts it carries are served at `/licenses/`.
+The service serves the built portal from `/` (the folder in `PORTAL_DIST`; the image sets it). Any address that is not `/v1`, `/mcp`, `/auth`, `/.well-known`, `/healthz` or `/readyz` and asks for HTML gets the portal's page, which then shows the right screen, so portal addresses can be bookmarked and shared. The portal reads the same REST API as everyone else, with the same sign-in, visibility and rate limits. The licenses of the fonts it carries are served at `/licenses/`.
 
 ## Behind a reverse proxy
 
@@ -122,4 +138,4 @@ The image's health check calls `/readyz`.
 
 ## Local stack
 
-`docker/docker-compose.yml` runs PostgreSQL, Keycloak, the migrations and the registry for development. Its passwords are for local use only.
+`docker/docker-compose.yml` runs PostgreSQL, Keycloak, the migrations and the registry for development. Its passwords are for local use only. The registry in this stack has sign-in off: inside the Compose network it would reach Keycloak by another name than the browser does, and the issuer would not match. To sign in locally, run the registry on the host as [DEVELOPING.md](../DEVELOPING.md) describes.

@@ -3,6 +3,70 @@
   "enabled": true,
   "displayName": "Context Authority Registry (local)",
   "registrationAllowed": false,
+  "accessTokenLifespan": 900,
+  "defaultDefaultClientScopes": ["basic", "profile", "email", "car-registry"],
+  "defaultOptionalClientScopes": ["car.read", "car.publish", "car.review", "car.admin"],
+  "clientScopes": [
+    {
+      "name": "basic",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false" },
+      "protocolMappers": [
+        { "name": "sub", "protocol": "openid-connect", "protocolMapper": "oidc-sub-mapper", "config": { "access.token.claim": "true", "introspection.token.claim": "true" } }
+      ]
+    },
+    {
+      "name": "profile",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [
+        { "name": "full name", "protocol": "openid-connect", "protocolMapper": "oidc-full-name-mapper", "config": { "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true" } },
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": { "user.attribute": "username", "claim.name": "preferred_username", "jsonType.label": "String", "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true" }
+        }
+      ]
+    },
+    {
+      "name": "email",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": { "user.attribute": "email", "claim.name": "email", "jsonType.label": "String", "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true" }
+        }
+      ]
+    },
+    {
+      "name": "car-registry",
+      "description": "Groups, and this registry as the audience of access tokens",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false" },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": { "full.path": "false", "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true", "claim.name": "groups" }
+        },
+        {
+          "name": "registry audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.custom.audience": "http://localhost:8480", "access.token.claim": "true", "id.token.claim": "false" }
+        }
+      ]
+    },
+    { "name": "car.read", "description": "Read the registry", "protocol": "openid-connect", "attributes": { "include.in.token.scope": "true" } },
+    { "name": "car.publish", "description": "Publish authorities", "protocol": "openid-connect", "attributes": { "include.in.token.scope": "true" } },
+    { "name": "car.review", "description": "Review drafts and record verifications", "protocol": "openid-connect", "attributes": { "include.in.token.scope": "true" } },
+    { "name": "car.admin", "description": "Administer the registry", "protocol": "openid-connect", "attributes": { "include.in.token.scope": "true" } }
+  ],
   "clients": [
     {
       "clientId": "car-portal",
@@ -11,17 +75,22 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["http://localhost:8480/*", "http://localhost:5173/*"],
-      "webOrigins": ["http://localhost:8480", "http://localhost:5173"],
-      "attributes": { "pkce.code.challenge.method": "S256" },
-      "protocolMappers": [
-        {
-          "name": "groups",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-group-membership-mapper",
-          "config": { "full.path": "false", "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true", "claim.name": "groups" }
-        }
-      ]
+      "redirectUris": ["http://localhost:8480/auth/callback"],
+      "webOrigins": ["http://localhost:8480"],
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:8480/*" },
+      "defaultClientScopes": ["basic", "profile", "email", "car-registry"]
+    },
+    {
+      "clientId": "car-agent",
+      "name": "Example agent (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "car-agent-local-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["basic", "profile", "email", "car-registry"],
+      "optionalClientScopes": ["car.read", "car.publish", "car.review", "car.admin"]
     }
   ],
   "groups": [
@@ -29,5 +98,53 @@
     { "name": "car-publishers" },
     { "name": "car-reviewers" },
     { "name": "car-administrators" }
+  ],
+  "users": [
+    {
+      "username": "reader",
+      "enabled": true,
+      "firstName": "Rita",
+      "lastName": "Reader",
+      "email": "reader@example.test",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "car-local", "temporary": false }],
+      "groups": ["/car-readers"]
+    },
+    {
+      "username": "publisher",
+      "enabled": true,
+      "firstName": "Paul",
+      "lastName": "Publisher",
+      "email": "publisher@example.test",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "car-local", "temporary": false }],
+      "groups": ["/car-publishers"]
+    },
+    {
+      "username": "reviewer",
+      "enabled": true,
+      "firstName": "Rosa",
+      "lastName": "Reviewer",
+      "email": "reviewer@example.test",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "car-local", "temporary": false }],
+      "groups": ["/car-reviewers"]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "email": "admin@example.test",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "car-local", "temporary": false }],
+      "groups": ["/car-administrators"]
+    },
+    {
+      "username": "service-account-car-agent",
+      "enabled": true,
+      "serviceAccountClientId": "car-agent",
+      "groups": ["/car-publishers"]
+    }
   ]
 }

@@ -6,15 +6,17 @@ import { AppProviders } from "@/app/AppProviders";
 import { routes } from "@/app/routes";
 import { createRegistryClient } from "@/services/registry-client";
 import { RegistryService } from "@/services/registry.service";
+import { SessionService } from "@/services/session.service";
 import { FakeRegistry } from "./fake-registry";
 
 export const REGISTRY_ORIGIN = "http://registry.test";
 
 function providers(registry: FakeRegistry, children: ReactNode) {
   const service = new RegistryService(createRegistryClient({ baseUrl: REGISTRY_ORIGIN, fetch: registry.fetch }));
+  const session = new SessionService({ baseUrl: REGISTRY_ORIGIN, fetch: registry.fetch });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
-    <AppProviders service={service} queryClient={queryClient}>
+    <AppProviders service={service} session={session} queryClient={queryClient}>
       {children}
     </AppProviders>
   );
@@ -27,8 +29,8 @@ export function renderRoute(path: string, registry = new FakeRegistry()) {
   return { ...view, router, registry };
 }
 
-/** Renders one component inside a router, for components that link. */
-export function renderWithRouter(ui: ReactNode, path = "/") {
+/** Renders one component inside a router and the providers, for components that link or read the session. */
+export function renderWithRouter(ui: ReactNode, path = "/", registry = new FakeRegistry()) {
   const router = createMemoryRouter([{ path: "*", element: ui }], { initialEntries: [path] });
-  return { ...render(<RouterProvider router={router} />), router };
+  return { ...render(providers(registry, <RouterProvider router={router} />)), router, registry };
 }

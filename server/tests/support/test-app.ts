@@ -28,7 +28,7 @@ export function as(caller: TestCaller): string {
   return JSON.stringify(caller);
 }
 
-/** Signs in whoever the test header names; anonymous without it. Stands in for OpenID Connect until plan step 6. */
+/** Signs in whoever the test header names; anonymous without it. Stands in for OpenID Connect in tests of rules. */
 class HeaderAuthenticator implements Authenticator {
   async authenticate(req: Request): Promise<Caller> {
     const header = req.get(AS);
@@ -69,6 +69,8 @@ export async function resetRegistry(db: PrismaClient, settings: { anonymousDisco
     db.namespace.deleteMany(),
     db.domain.deleteMany(),
     db.rateLimit.deleteMany(),
+    db.session.deleteMany(),
+    db.signInRequest.deleteMany(),
     db.settings.update({ where: { id: 1 }, data: settings }),
   ]);
 }

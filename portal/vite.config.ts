@@ -30,7 +30,13 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     port: 5173,
-    proxy: { "/v1": "http://localhost:8480", "/mcp": "http://localhost:8480", "/healthz": "http://localhost:8480" },
+    proxy: {
+      "/v1": "http://localhost:8480",
+      "/mcp": "http://localhost:8480",
+      "/auth": "http://localhost:8480",
+      "/.well-known": "http://localhost:8480",
+      "/healthz": "http://localhost:8480",
+    },
   },
   build: {
     outDir: "dist",

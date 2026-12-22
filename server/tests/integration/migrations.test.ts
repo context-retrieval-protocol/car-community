@@ -5,7 +5,7 @@ const db = testDb();
 afterAll(() => db.$disconnect());
 
 describe("Migrations", () => {
-  it("create the ten tables of the data model and the rate-limit table", async () => {
+  it("create the ten tables of the data model, the rate-limit table and the sign-in tables", async () => {
     const rows = await db.$queryRaw<{ table_name: string }[]>`
       SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> '_prisma_migrations' ORDER BY table_name`;
     expect(rows.map((r) => r.table_name)).toEqual([
@@ -18,7 +18,9 @@ describe("Migrations", () => {
       "namespaces",
       "rate_limits",
       "role_assignments",
+      "sessions",
       "settings",
+      "sign_in_requests",
       "verifications",
     ]);
   });
@@ -58,6 +60,10 @@ describe("Migrations", () => {
       await client.query("UPDATE settings SET contact = contact WHERE id = 1");
       await client.query("INSERT INTO domains (id, name, updated_at) VALUES ('migration-test', 'Migration test', now())");
       await client.query("DELETE FROM domains WHERE id = 'migration-test'");
+      await client.query("INSERT INTO sessions (token_hash, subject, groups, expires_at) VALUES (repeat('0', 64), 's', '{}', now())");
+      await client.query("DELETE FROM sessions WHERE token_hash = repeat('0', 64)");
+      await client.query("INSERT INTO sign_in_requests (state, code_verifier, nonce, return_to, expires_at) VALUES ('m', 'v', 'n', '/', now())");
+      await client.query("DELETE FROM sign_in_requests WHERE state = 'm'");
     });
   });
 });
