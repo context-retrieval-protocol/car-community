@@ -1,0 +1,258 @@
+// Context Authority Registry data model (implementation specification, "Data model").
+// Every table the registry needs exists from the first migration; later steps add columns and indexes only.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RegistrationStatus {
+  active
+  deprecated
+  withdrawn
+
+  @@map("registration_status")
+}
+
+enum OperationStatus {
+  available
+  unavailable
+
+  @@map("operation_status")
+}
+
+enum VisibilityLevel {
+  public
+  signed_in @map("signed-in")
+  groups
+
+  @@map("visibility_level")
+}
+
+enum OriginType {
+  direct
+  aggregated
+
+  @@map("origin_type")
+}
+
+enum DraftState {
+  draft
+  in_review
+  returned
+  published
+
+  @@map("draft_state")
+}
+
+enum VerificationClaim {
+  publisher_identity      @map("publisher-identity")
+  registration_ownership  @map("registration-ownership")
+  authority_identity      @map("authority-identity")
+  authority_scope         @map("authority-scope")
+  endpoint_control        @map("endpoint-control")
+
+  @@map("verification_claim")
+}
+
+enum EndpointCheckResult {
+  reachable
+  unreachable
+  version_mismatch @map("version-mismatch")
+
+  @@map("endpoint_check_result")
+}
+
+enum NamespaceState {
+  pending
+  verified
+  failed
+
+  @@map("namespace_state")
+}
+
+enum Role {
+  reader
+  publisher
+  reviewer
+  administrator
+
+  @@map("role")
+}
+
+/// One row per registered authority: identity, status and visibility. The CAD itself lives in authority_versions.
+model Authority {
+  id                 String             @id @default(uuid()) @db.Uuid
+  authorityId        String             @unique @map("authority_id")
+  namespace          String
+  registration       RegistrationStatus @default(active)
+  operation          OperationStatus    @default(available)
+  statusReason       String?            @map("status_reason")
+  replacedBy         String?            @map("replaced_by")
+  plannedWithdrawal  DateTime?          @map("planned_withdrawal") @db.Date
+  visibilityLevel    VisibilityLevel    @default(public) @map("visibility_level")
+  visibilityGroups   String[]           @default([]) @map("visibility_groups")
+  currentVersion     Int                @map("current_version")
+  originType         OriginType         @default(direct) @map("origin_type")
+  originRegistry     String             @map("origin_registry")
+  originRetrievedAt  DateTime?          @map("origin_retrieved_at") @db.Timestamptz(3)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  namespaceRef   Namespace            @relation(fields: [namespace], references: [name])
+  versions       AuthorityVersion[]
+  verifications  Verification[]
+  endpointChecks EndpointCheck[]
+
+  @@index([namespace])
+  @@index([registration, operation])
+  @@map("authorities")
+}
+
+/// One unchangeable CAD per published version.
+model AuthorityVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  authorityRef  String   @map("authority_ref") @db.Uuid
+  version       Int
+  cad           Json     @db.JsonB
+  changedFields String[] @default([]) @map("changed_fields")
+  publishedBy   String   @map("published_by")
+  publishedAt   DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
+
+  authority Authority @relation(fields: [authorityRef], references: [id])
+
+  @@unique([authorityRef, version])
+  @@map("authority_versions")
+}
+
+/// A proposed CAD for a new authority or a change to one. At most one open draft per authority (partial unique index in SQL).
+model Draft {
+  id               String          @id @default(uuid()) @db.Uuid
+  authorityId      String?         @map("authority_id")
+  baseVersion      Int?            @map("base_version")
+  state            DraftState      @default(draft)
+  cad              Json            @db.JsonB
+  visibilityLevel  VisibilityLevel @default(public) @map("visibility_level")
+  visibilityGroups String[]        @default([]) @map("visibility_groups")
+  checks           Json            @default("[]") @db.JsonB
+  reviewNote       String?         @map("review_note")
+  createdBy        String          @map("created_by")
+  submittedBy      String?         @map("submitted_by")
+  submittedAt      DateTime?       @map("submitted_at") @db.Timestamptz(3)
+  revision         Int             @default(1)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([state])
+  @@index([createdBy])
+  @@map("drafts")
+}
+
+/// A claim the registry checked, for one CAD version. Revoked rows are kept.
+model Verification {
+  id           String            @id @default(uuid()) @db.Uuid
+  authorityRef String            @map("authority_ref") @db.Uuid
+  claim        VerificationClaim
+  basis        String
+  verifiedBy   String            @map("verified_by")
+  verifiedAt   DateTime          @default(now()) @map("verified_at") @db.Timestamptz(3)
+  expiresAt    DateTime?         @map("expires_at") @db.Timestamptz(3)
+  cadVersion   Int               @map("cad_version")
+  revokedAt    DateTime?         @map("revoked_at") @db.Timestamptz(3)
+  revokedBy    String?           @map("revoked_by")
+
+  authority Authority @relation(fields: [authorityRef], references: [id])
+
+  @@index([authorityRef])
+  @@map("verifications")
+}
+
+/// The latest check result for each endpoint of an authority.
+model EndpointCheck {
+  id           String              @id @default(uuid()) @db.Uuid
+  authorityRef String              @map("authority_ref") @db.Uuid
+  endpointId   String              @map("endpoint_id")
+  result       EndpointCheckResult
+  detail       String?
+  checkedAt    DateTime            @map("checked_at") @db.Timestamptz(3)
+
+  authority Authority @relation(fields: [authorityRef], references: [id])
+
+  @@unique([authorityRef, endpointId])
+  @@map("endpoint_checks")
+}
+
+model Domain {
+  id          String   @id
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("domains")
+}
+
+/// A DNS name a publisher must prove control of before publishing under it.
+model Namespace {
+  name           String         @id
+  state          NamespaceState @default(pending)
+  challengeName  String         @map("challenge_name")
+  challengeValue String         @map("challenge_value")
+  verifiedAt     DateTime?      @map("verified_at") @db.Timestamptz(3)
+  lastCheckedAt  DateTime?      @map("last_checked_at") @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  authorities     Authority[]
+  roleAssignments RoleAssignment[]
+
+  @@map("namespaces")
+}
+
+/// Maps an identity-provider group to a role; publishers are limited to one namespace each assignment.
+model RoleAssignment {
+  id        String   @id @default(uuid()) @db.Uuid
+  group     String
+  role      Role
+  namespace String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  namespaceRef Namespace? @relation(fields: [namespace], references: [name])
+
+  @@index([group])
+  @@map("role_assignments")
+}
+
+/// Append-only history. The application role may only INSERT and SELECT (see the first migration).
+model AuditEvent {
+  id      String   @id @default(uuid()) @db.Uuid
+  at      DateTime @default(now()) @db.Timestamptz(3)
+  actor   String
+  action  String
+  subject String
+  detail  Json?    @db.JsonB
+
+  @@index([at])
+  @@index([subject])
+  @@index([actor])
+  @@map("audit_events")
+}
+
+/// Exactly one row (id = 1).
+model Settings {
+  id                 Int      @id @default(1) @db.SmallInt
+  name               String
+  operator           String
+  contact            String
+  reviewRequired     Boolean  @default(true) @map("review_required")
+  anonymousDiscovery Boolean  @default(false) @map("anonymous_discovery")
+  endpointChecks     Boolean  @default(true) @map("endpoint_checks")
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy          String?  @map("updated_by")
+
+  @@map("settings")
+}

@@ -1,0 +1,54 @@
+import { z } from "zod";
+
+/**
+ * The service's configuration, read once from the environment and checked. A missing or malformed value stops the
+ * service at start, never at the first request that needs it. docs/configuration.md lists every variable.
+ */
+const ConfigSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(8480),
+  /** The service's own login role, a member of car_app (see the first migration). */
+  DATABASE_URL: z.url(),
+  /** The database owner, used only to run migrations. */
+  DATABASE_MIGRATION_URL: z.url().optional(),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  /** Public address of the registry, used in links it returns (cadRef). */
+  PUBLIC_URL: z.url().default("http://localhost:8480"),
+  /** Name this registry gives itself in origin.registry and verifiedBy. */
+  REGISTRY_ID: z.string().min(1).default("localhost"),
+  /** Express "trust proxy": how many proxies sit in front, so the caller address used for rate limits is right. */
+  TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
+  CORS_ORIGINS: z
+    .string()
+    .default("")
+    .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  /** Run the job worker inside the service process. Set false when a separate worker process runs. */
+  RUN_JOBS_IN_PROCESS: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  /** Where the built portal lives; served from / when present. */
+  PORTAL_DIST: z.string().default("../portal/dist"),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+  OTEL_SERVICE_NAME: z.string().default("car-community"),
+});
+
+export type Config = z.infer<typeof ConfigSchema>;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = ConfigSchema.safeParse(env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new Error(`Invalid configuration: ${problems}`);
+  }
+  return parsed.data;
+}
+
+let current: Config | undefined;
+
+/** The configuration of this process, loaded on first use. */
+export function config(): Config {
+  current ??= loadConfig();
+  return current;
+}
