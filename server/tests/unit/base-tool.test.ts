@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Contracts } from "../../src/lib/contracts.js";
-import { ConflictError } from "../../src/lib/errors.js";
+import { BadRequestError, ConflictError, InternalError, NotFoundError, TooManyRequestsError } from "../../src/lib/errors.js";
 import type { RequestContext } from "../../src/lib/request-context.js";
-import { BaseTool, UNTRUSTED_NOTICE } from "../../src/mcp/base-tool.js";
+import { BaseTool, toolErrorCode, UNTRUSTED_NOTICE } from "../../src/mcp/base-tool.js";
 import { contextFor } from "../support/fixtures.js";
 
 type Output = Record<string, unknown>;
@@ -47,7 +47,7 @@ describe("BaseTool", () => {
     const result = await tool.call(contextFor(), { limit: 0 });
     expect(result.isError).toBe(true);
     expect(tool.received).toBeUndefined();
-    expect(JSON.parse((result.content[0] as { text: string }).text)).toMatchObject({ status: 400, code: "invalid-request" });
+    expect(JSON.parse((result.content[0] as { text: string }).text)).toMatchObject({ status: 400, code: "invalid_request" });
   });
 
   it("never returns output that breaks the contract", async () => {
@@ -69,6 +69,15 @@ describe("BaseTool", () => {
     }).call(contextFor(), {});
     const text = (result.content[0] as { text: string }).text;
     expect(text).not.toContain("hunter2");
-    expect(JSON.parse(text)).toMatchObject({ status: 500, code: "internal-error" });
+    expect(JSON.parse(text)).toMatchObject({ status: 500, code: "discovery_failed" });
+  });
+});
+
+describe("toolErrorCode", () => {
+  it("uses the two codes the API specification names, and the problem code otherwise", () => {
+    expect(toolErrorCode(new NotFoundError())).toBe("authority_not_found");
+    expect(toolErrorCode(new InternalError())).toBe("discovery_failed");
+    expect(toolErrorCode(new BadRequestError("x"))).toBe("invalid_request");
+    expect(toolErrorCode(new TooManyRequestsError(5))).toBe("too_many_requests");
   });
 });

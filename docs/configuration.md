@@ -11,6 +11,7 @@ The registry reads its configuration from environment variables when it starts. 
 | `PUBLIC_URL` | `http://localhost:8480` | Address the registry is reached at, used in links it returns |
 | `REGISTRY_ID` | `localhost` | Name the registry gives itself in descriptions it returns |
 | `TRUST_PROXY` | `0` | Number of reverse proxies in front of the registry, so caller addresses are read correctly |
+| `MCP_HOST` | none | A hostname that serves MCP at its root as well as at `/mcp`, for example `mcp.contextauthorityregistry.com` |
 | `CORS_ORIGINS` | empty | Comma-separated origins allowed to call the API from a browser. The portal is served by the registry itself and needs none. |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. Logs are JSON lines on standard output. |
 | `RUN_JOBS_IN_PROCESS` | `true` | Run scheduled jobs inside the service. Set `false` when a separate worker process runs them. |

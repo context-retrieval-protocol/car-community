@@ -1,4 +1,5 @@
 import pg from "pg";
+import type { Router } from "express";
 import type { Config } from "./config/config.js";
 import type { PrismaClient } from "./generated/prisma/client.js";
 import { HealthController } from "./health/health.controller.js";
@@ -8,6 +9,13 @@ import { AnonymousAuthenticator, type Authenticator } from "./lib/auth/authentic
 import { Contracts } from "./lib/contracts.js";
 import { createDb } from "./lib/db.js";
 import type { BaseRouter, RouterDependencies } from "./lib/http/base-router.js";
+import { logger } from "./lib/logger.js";
+import { mcpRouter } from "./mcp/mcp.router.js";
+import { RegistryMcpServer } from "./mcp/registry-mcp-server.js";
+import { DescribeTool } from "./mcp/tools/describe.tool.js";
+import { DiscoverTool } from "./mcp/tools/discover.tool.js";
+import { EndpointsTool } from "./mcp/tools/endpoints.tool.js";
+import { ListDomainsTool } from "./mcp/tools/list-domains.tool.js";
 import { AuditEventRepository } from "./repositories/audit-event.repository.js";
 import { AuthorityRepository, AuthorityWriter } from "./repositories/authority.repository.js";
 import { DomainRepository } from "./repositories/domain.repository.js";
@@ -48,6 +56,9 @@ export interface Container {
   };
   /** Routers for the contract's /v1 operations. */
   v1Routers: BaseRouter[];
+  mcp: RegistryMcpServer;
+  /** The MCP endpoint: /mcp, and / on the MCP host. */
+  mcpRouter: Router;
   /** Closes the database pools. */
   close(): Promise<void>;
 }
@@ -83,6 +94,18 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
 
   const rateLimitPool = options.inMemoryRateLimits ? undefined : new pg.Pool({ connectionString: config.DATABASE_URL, max: 2 });
   const routerDeps: RouterDependencies = { contracts, accessPolicy: settings };
+  // The four tools in the contract's order. They call the same services as REST (F8).
+  const mcp = new RegistryMcpServer(
+    [
+      new DiscoverTool(contracts, services.authorities),
+      new DescribeTool(contracts, services.authorities),
+      new EndpointsTool(contracts, services.authorities),
+      new ListDomainsTool(contracts, services.domains),
+    ],
+    logger("mcp"),
+  );
+  // MCP shares REST discovery's access rule: the contract's listAuthorities requirement.
+  const discoveryAccess = contracts.operation("listAuthorities");
   const jobs = new JobRegistry().register(rateLimitPruneJob(new RateLimitRepository(db)));
 
   return {
@@ -98,7 +121,10 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
       new AuthoritiesRouter(routerDeps, new AuthoritiesController(services.authorities)),
       new DomainsRouter(routerDeps, new DomainsController(services.domains)),
     ],
+    mcp,
+    mcpRouter: mcpRouter(mcp, discoveryAccess, settings, config.MCP_HOST),
     async close() {
+      await mcp.close();
       await rateLimitPool?.end();
       await db.$disconnect();
     },

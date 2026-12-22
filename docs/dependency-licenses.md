@@ -6,7 +6,9 @@ Third-party components included in or required by this implementation, with thei
 
 | Component | Version | License | Source |
 |---|---|---|---|
-| @modelcontextprotocol/sdk | 1.32.3 | MIT | https://github.com/modelcontextprotocol/typescript-sdk |
+| @hono/node-server (used by @modelcontextprotocol/node) | 2.1.13 | MIT | https://github.com/honojs/node-server |
+| @modelcontextprotocol/node | 2.1.3 | Apache-2.0 | https://github.com/modelcontextprotocol/typescript-sdk |
+| @modelcontextprotocol/server (and @modelcontextprotocol/core) | 2.6.0 | Apache-2.0 | https://github.com/modelcontextprotocol/typescript-sdk |
 | @opentelemetry/api | 1.10.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-js |
 | @opentelemetry/auto-instrumentations-node | 0.85.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-js-contrib |
 | @opentelemetry/instrumentation | 0.303.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-js |
@@ -20,6 +22,7 @@ Third-party components included in or required by this implementation, with thei
 | express | 5.3.0 | MIT | https://github.com/expressjs/express |
 | graphile-worker | 0.18.1 | MIT | https://github.com/graphile/worker |
 | helmet | 9.0.0 | MIT | https://github.com/helmetjs/helmet |
+| hono (used by @modelcontextprotocol/node) | 4.13.27 | MIT | https://github.com/honojs/hono |
 | pg | 8.23.1 | MIT | https://github.com/brianc/node-postgres |
 | pino | 10.4.0 | MIT | https://github.com/pinojs/pino |
 | pino-http | 11.0.0 | MIT | https://github.com/pinojs/pino-http |
@@ -38,6 +41,7 @@ Third-party components included in or required by this implementation, with thei
 | Component | Version | License | Source |
 |---|---|---|---|
 | @eslint/js, eslint | 10.x | MIT | https://github.com/eslint/eslint |
+| @modelcontextprotocol/client | 2.6.0 | Apache-2.0 | https://github.com/modelcontextprotocol/typescript-sdk |
 | @types/* (cors, express, node, pg, react, react-dom, supertest) | various | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | @vitejs/plugin-react | 6.3.1 | MIT | https://github.com/vitejs/vite-plugin-react |
 | globals | 17.15.1 | MIT | https://github.com/sindresorhus/globals |
