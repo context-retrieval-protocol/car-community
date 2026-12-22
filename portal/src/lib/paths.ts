@@ -1,0 +1,22 @@
+import type { AuthorityFilters } from "@/services/registry.service";
+
+/** Every portal address is built here, so links and routes cannot drift apart. */
+
+export type AuthorityTab = "endpoints" | "semantic-model" | "history" | "description";
+
+export function authorityPath(authorityId: string, tab?: AuthorityTab): string {
+  const base = `/authorities/${encodeURIComponent(authorityId)}`;
+  return tab ? `${base}/${tab}` : base;
+}
+
+export function authoritiesPath(filters: AuthorityFilters = {}): string {
+  const params = new URLSearchParams();
+  if (filters.q) params.set("q", filters.q);
+  if (filters.domain) params.set("domain", filters.domain);
+  if (filters.registration) params.set("status", filters.registration);
+  const query = params.toString();
+  return query ? `/?${query}` : "/";
+}
+
+export const DOMAINS_PATH = "/domains";
+export const CONNECT_PATH = "/connect";

@@ -1,0 +1,65 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { type DataColumn, DataTable } from "@/components/common/data/DataTable";
+import { RegistrationBadge } from "@/components/registry/AuthorityStatusBadges";
+import { sentenceList } from "@/lib/format";
+import { authorityPath } from "@/lib/paths";
+import { CLAIM } from "@/lib/registry-labels";
+import type { AuthoritySummary } from "@/services/registry.service";
+
+const verified = (authority: AuthoritySummary) => (authority.verifiedClaims.length ? sentenceList(authority.verifiedClaims.map((claim) => CLAIM[claim as keyof typeof CLAIM] ?? claim)) : undefined);
+const domainNames = (authority: AuthoritySummary) => authority.domains.map((domain) => domain.name).join(", ");
+
+const COLUMNS: DataColumn<AuthoritySummary>[] = [
+  {
+    id: "authority",
+    header: "Authority",
+    width: "42%",
+    cell: (authority) => (
+      <>
+        <Link to={authorityPath(authority.authorityId)}>{authority.name}</Link>
+        <div className="text-code text-muted-foreground">{authority.authorityId}</div>
+      </>
+    ),
+  },
+  { id: "domain", header: "Domain", width: "20%", cell: domainNames },
+  { id: "registration", header: "Registration", width: "14%", cell: (authority) => <RegistrationBadge status={authority.status.registration} /> },
+  {
+    id: "verified",
+    header: "Verified by this registry",
+    width: "24%",
+    cell: (authority) => verified(authority) ?? <span className="text-muted-foreground">Nothing verified</span>,
+  },
+];
+
+/** Authorities as a table on wide screens and as a list on phones, from the same rows. */
+export function AuthorityResults({ authorities, empty }: { authorities: AuthoritySummary[]; empty: ReactNode }) {
+  return (
+    <>
+      <div className="hidden md:block">
+        <DataTable label="Authorities" columns={COLUMNS} rows={authorities} rowKey={(authority) => authority.authorityId} minWidth={820} empty={empty} />
+      </div>
+      <div className="md:hidden">
+        {authorities.length === 0 ? (
+          empty
+        ) : (
+          <ul aria-label="Authorities" className="m-0 list-none border-t border-row-border p-0">
+            {authorities.map((authority) => (
+              <li key={authority.authorityId} className="border-b border-row-border">
+                <Link to={authorityPath(authority.authorityId)} className="flex flex-col gap-1 py-3.5 no-underline hover:no-underline">
+                  <span className="font-medium">{authority.name}</span>
+                  <span className="text-code text-muted-foreground">{authority.authorityId}</span>
+                  <span className="flex flex-wrap items-center gap-2 pt-1">
+                    <RegistrationBadge status={authority.status.registration} />
+                    <span className="text-small text-muted-foreground">{domainNames(authority)}</span>
+                  </span>
+                  <span className="text-small text-muted-foreground">{verified(authority) ? `Verified: ${verified(authority)?.toLowerCase()}` : "Nothing verified"}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+}

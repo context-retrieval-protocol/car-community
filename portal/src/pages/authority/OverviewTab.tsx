@@ -1,0 +1,140 @@
+import { Link } from "react-router";
+import { CopyButton } from "@/components/common/content/CopyButton";
+import { FieldList } from "@/components/common/content/FieldList";
+import { type DataColumn, DataTable } from "@/components/common/data/DataTable";
+import { Section } from "@/components/common/layout/Section";
+import { NotVerified, VerifiedMark } from "@/components/common/status/VerifiedMark";
+import { formatDate } from "@/lib/format";
+import { authoritiesPath } from "@/lib/paths";
+import { origin, visibility } from "@/lib/registry-labels";
+import type { Cad } from "@/services/registry.service";
+import { type ClaimRow, claimRows } from "./claims";
+import { useCurrentAuthority } from "./use-authority-context";
+
+const CLAIM_COLUMNS: DataColumn<ClaimRow>[] = [
+  { id: "claim", header: "Claim", width: "20%", cell: (row) => row.label },
+  { id: "declared", header: "Declared by the publisher", width: "42%", cell: (row) => (row.declared.code ? <span className="text-code">{row.declared.text}</span> : row.declared.text) },
+  {
+    id: "verified",
+    header: "Verified by this registry",
+    width: "38%",
+    cell: (row) => (row.verification ? <VerifiedMark verifiedAt={row.verification.verifiedAt} basis={row.verification.basis} /> : <NotVerified />),
+  },
+];
+
+function lines(values: string[] | undefined) {
+  return (values ?? []).map((value, index) => (
+    <span key={value}>
+      {index > 0 && <br />}
+      {value}
+    </span>
+  ));
+}
+
+function Desktop({ authority }: { authority: Cad }) {
+  return (
+    <div className="hidden flex-col gap-6 md:flex">
+      <Section title="About">
+        <p className="max-w-[720px]">{authority.description}</p>
+      </Section>
+      <Section title="Scope">
+        <FieldList
+          fields={[
+            { label: "Covers", value: authority.scope.description },
+            { label: "Does not cover", value: lines(authority.scope.limitations) },
+            ...(authority.scope.boundaries?.length ? [{ label: "Boundaries", value: lines(authority.scope.boundaries) }] : []),
+            {
+              label: authority.domains.length === 1 ? "Domain" : "Domains",
+              value: authority.domains.map((domain, index) => (
+                <span key={domain.id}>
+                  {index > 0 && ", "}
+                  <Link to={authoritiesPath({ domain: domain.id })}>
+                    {domain.name}
+                  </Link>
+                </span>
+              )),
+            },
+          ]}
+        />
+      </Section>
+      <Section title="Claims" description="Registration records what a publisher declares. Only the right-hand column has been checked.">
+        <DataTable label="Claims" columns={CLAIM_COLUMNS} rows={claimRows(authority)} rowKey={(row) => row.claim} />
+      </Section>
+      <Section title="Registration">
+        <FieldList
+          fields={[
+            { label: "Publisher", value: authority.publisher?.name ?? "Not declared" },
+            { label: "Visible to", value: visibility(authority.visibility) },
+            { label: "Source", value: origin(authority.origin) },
+            { label: "Last updated", value: formatDate(authority.lastUpdated) },
+            ...(authority.documentation?.length
+              ? [
+                  {
+                    label: "Documentation",
+                    value: authority.documentation.map((url, index) => (
+                      <span key={url}>
+                        {index > 0 && <br />}
+                        <a href={url} rel="noreferrer">
+                          {url.replace(/^https?:\/\//, "")}
+                        </a>
+                      </span>
+                    )),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </Section>
+    </div>
+  );
+}
+
+/** The phone board: scope, claims as a list, and the first endpoint to copy. */
+function Phone({ authority }: { authority: Cad }) {
+  const primary = authority.mcpEndpoints[0];
+  return (
+    <div className="flex flex-col gap-5 md:hidden">
+      <section className="flex flex-col gap-2">
+        <h2 className="heading-section">Scope</h2>
+        <p>{authority.scope.description}</p>
+        {authority.scope.limitations.map((limitation) => (
+          <p key={limitation} className="text-muted-foreground">
+            {limitation}
+          </p>
+        ))}
+      </section>
+      <section className="flex flex-col gap-2">
+        <h2 className="heading-section">Claims</h2>
+        {claimRows(authority).map((row) =>
+          row.verification ? (
+            <VerifiedMark key={row.claim} title={row.label} verifiedAt={row.verification.verifiedAt} />
+          ) : (
+            <div key={row.claim} className="pl-6">
+              {row.label}
+              <br />
+              <span className="text-small text-muted-foreground">Declared, not verified</span>
+            </div>
+          ),
+        )}
+      </section>
+      {primary && (
+        <section className="flex flex-col gap-2">
+          <h2 className="heading-section">Endpoint</h2>
+          <span className="text-code">{primary.uri}</span>
+          <CopyButton text={primary.uri} label="Copy address" size="touch" />
+          <span className="text-small text-muted-foreground">Finding an endpoint here does not grant access to it.</span>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export function OverviewTab() {
+  const authority = useCurrentAuthority();
+  return (
+    <>
+      <Desktop authority={authority} />
+      <Phone authority={authority} />
+    </>
+  );
+}

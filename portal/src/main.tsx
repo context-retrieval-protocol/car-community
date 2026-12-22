@@ -1,11 +1,20 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
+import { createBrowserRouter, RouterProvider } from "react-router";
+import { AppProviders } from "@/app/AppProviders";
+import { routes } from "@/app/routes";
+import { createQueryClient } from "@/services/query-client";
+import { createRegistryClient } from "@/services/registry-client";
+import { RegistryService } from "@/services/registry.service";
+import "./index.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("The page has no #root element");
+
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <AppProviders service={new RegistryService(createRegistryClient())} queryClient={createQueryClient()}>
+      <RouterProvider router={createBrowserRouter(routes)} />
+    </AppProviders>
   </StrictMode>,
 );

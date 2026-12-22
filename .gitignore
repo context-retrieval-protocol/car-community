@@ -2,6 +2,9 @@ node_modules/
 dist/
 coverage/
 server/src/generated/
+portal/src/generated/
+portal/test-results/
+portal/playwright-report/
 .env
 .env.*
 !.env.example
