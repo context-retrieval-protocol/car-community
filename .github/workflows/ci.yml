@@ -1,0 +1,45 @@
+name: CI
+
+# Builds and tests main after every merge. Pull requests are checked locally before review (DEVELOPING.md).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: car
+          POSTGRES_PASSWORD: car
+          POSTGRES_DB: car
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U car -d car"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Prepare the test database
+        env:
+          PGPASSWORD: car
+        run: psql -h localhost -p 55432 -U car -d car -f docker/postgres/init.sql
+      - run: npm test
+      - run: npm run build
+      - name: Build the image
+        run: docker build -f docker/Dockerfile -t car-community:ci .

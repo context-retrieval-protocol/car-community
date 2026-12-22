@@ -1,0 +1,61 @@
+# Local stack: PostgreSQL, Keycloak (sign-in for local development), migrations and the registry.
+#   docker compose -f docker/docker-compose.yml up --build
+# Registry: http://localhost:8480   PostgreSQL: localhost:55432   Keycloak: http://localhost:8180
+name: car-community
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: car
+      POSTGRES_PASSWORD: car
+      POSTGRES_DB: car
+    ports:
+      - "55432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U car -d car"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm", "--http-port=8180"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8180:8180"
+    volumes:
+      - ./keycloak/car-realm.json:/opt/keycloak/data/import/car-realm.json:ro
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: car-community:local
+    command: ["node", "dist/scripts/migrate.js"]
+    environment:
+      DATABASE_URL: postgresql://car_service:car_service@postgres:5432/car
+      DATABASE_MIGRATION_URL: postgresql://car:car@postgres:5432/car
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  registry:
+    image: car-community:local
+    environment:
+      DATABASE_URL: postgresql://car_service:car_service@postgres:5432/car
+      PUBLIC_URL: http://localhost:8480
+      REGISTRY_ID: localhost
+    ports:
+      - "8480:8480"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:

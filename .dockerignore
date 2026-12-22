@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/coverage
+server/src/generated
+.git
+.env
+.env.*
+*.log

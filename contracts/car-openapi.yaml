@@ -1,0 +1,2308 @@
+openapi: 3.1.0
+info:
+  title: Context Authority Registry API
+  version: 1.0.0-draft.1
+  description: REST interface for the portal and automation. Agents use the MCP server at /mcp. Implements CAR Working
+    Draft 0.3.
+servers:
+- url: https://car.example.com
+tags:
+- name: Discovery
+- name: Drafts
+- name: Status and verification
+- name: Administration
+paths:
+  /v1/authorities:
+    get:
+      operationId: listAuthorities
+      tags:
+      - Discovery
+      summary: Find authorities
+      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is
+        on.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorityPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+        description: Text in name, description, scope or definition index.
+      - name: domain
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Domain identifier.
+      - name: authorityId
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/AuthorityId'
+      - name: mcpVersion
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: crpVersion
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: registration
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - active
+            - deprecated
+            - withdrawn
+        description: Defaults to active and deprecated.
+      - name: operation
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - available
+          - unavailable
+      - name: definitionCategory
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: verifiedClaim
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - name
+          - -lastUpdated
+          default: name
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      security:
+      - {}
+      - oidc:
+        - car.read
+  /v1/authorities/{authorityId}:
+    get:
+      operationId: getAuthority
+      tags:
+      - Discovery
+      summary: Get one description, current or by version
+      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is
+        on.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cad'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: authorityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/AuthorityId'
+        description: Percent-encode the URN.
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: string
+      security:
+      - {}
+      - oidc:
+        - car.read
+  /v1/authorities/{authorityId}/endpoints:
+    get:
+      operationId: getEndpoints
+      tags:
+      - Discovery
+      summary: Get connection details
+      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is
+        on.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointList'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: authorityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/AuthorityId'
+        description: Percent-encode the URN.
+      security:
+      - {}
+      - oidc:
+        - car.read
+  /v1/authorities/{authorityId}/versions:
+    get:
+      operationId: listVersions
+      tags:
+      - Discovery
+      summary: List published versions
+      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is
+        on.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionPage'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: authorityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/AuthorityId'
+        description: Percent-encode the URN.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      security:
+      - {}
+      - oidc:
+        - car.read
+  /v1/domains:
+    get:
+      operationId: listDomains
+      tags:
+      - Discovery
+      summary: List domains
+      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is
+        on.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainPage'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      security:
+      - {}
+      - oidc:
+        - car.read
+  /v1/drafts:
+    get:
+      operationId: listDrafts
+      tags:
+      - Drafts
+      summary: List drafts you can see; state=in_review is the review queue
+      description: 'Minimum role: publisher.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftPage'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - returned
+          - published
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      security:
+      - oidc:
+        - car.publish
+    post:
+      operationId: createDraft
+      tags:
+      - Drafts
+      summary: Start a new authority or a change to one
+      description: 'Minimum role: publisher.'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '409':
+          $ref: '#/components/responses/E409'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftInput'
+      security:
+      - oidc:
+        - car.publish
+  /v1/drafts/{draftId}:
+    get:
+      operationId: getDraft
+      tags:
+      - Drafts
+      summary: Get a draft with its checks and changes
+      description: 'Minimum role: publisher.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/E404'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: draftId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - oidc:
+        - car.publish
+    put:
+      operationId: saveDraft
+      tags:
+      - Drafts
+      summary: Save a draft
+      description: 'Minimum role: publisher.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: draftId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+        description: ETag from the last read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftInput'
+      security:
+      - oidc:
+        - car.publish
+    delete:
+      operationId: deleteDraft
+      tags:
+      - Drafts
+      summary: Discard a draft
+      description: 'Minimum role: publisher.'
+      responses:
+        '204':
+          description: Success
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: draftId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - oidc:
+        - car.publish
+  /v1/drafts/{draftId}/check:
+    post:
+      operationId: checkDraft
+      tags:
+      - Drafts
+      summary: Run all checks without submitting
+      description: 'Minimum role: publisher.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckReport'
+        '404':
+          $ref: '#/components/responses/E404'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: draftId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - oidc:
+        - car.publish
+  /v1/drafts/{draftId}/submit:
+    post:
+      operationId: submitDraft
+      tags:
+      - Drafts
+      summary: Submit for review, or publish if review is off
+      description: 'Minimum role: publisher.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '422':
+          $ref: '#/components/responses/E422'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: draftId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+        description: ETag from the last read.
+      security:
+      - oidc:
+        - car.publish
+  /v1/drafts/{draftId}/approve:
+    post:
+      operationId: approveDraft
+      tags:
+      - Drafts
+      summary: Approve and publish
+      description: 'Minimum role: reviewer.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cad'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '422':
+          $ref: '#/components/responses/E422'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: draftId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+        description: ETag from the last read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewNote'
+      security:
+      - oidc:
+        - car.review
+  /v1/drafts/{draftId}/return:
+    post:
+      operationId: returnDraft
+      tags:
+      - Drafts
+      summary: Return to the publisher with a note
+      description: 'Minimum role: reviewer.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: draftId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+        description: ETag from the last read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnNote'
+      security:
+      - oidc:
+        - car.review
+  /v1/authorities/{authorityId}/status:
+    put:
+      operationId: setStatus
+      tags:
+      - Status and verification
+      summary: Change registration status or availability
+      description: 'Minimum role: publisher.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cad'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '422':
+          $ref: '#/components/responses/E422'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: authorityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/AuthorityId'
+        description: Percent-encode the URN.
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+        description: ETag from the last read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Status'
+      security:
+      - oidc:
+        - car.publish
+  /v1/authorities/{authorityId}/endpoint-checks:
+    post:
+      operationId: checkEndpoints
+      tags:
+      - Status and verification
+      summary: Check the published endpoints now
+      description: 'Minimum role: publisher.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointList'
+        '404':
+          $ref: '#/components/responses/E404'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: authorityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/AuthorityId'
+        description: Percent-encode the URN.
+      security:
+      - oidc:
+        - car.publish
+  /v1/authorities/{authorityId}/verifications:
+    post:
+      operationId: recordVerification
+      tags:
+      - Status and verification
+      summary: Record a verified claim
+      description: 'Minimum role: reviewer.'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Verification'
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: authorityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/AuthorityId'
+        description: Percent-encode the URN.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationInput'
+      security:
+      - oidc:
+        - car.review
+  /v1/authorities/{authorityId}/verifications/{verificationId}:
+    delete:
+      operationId: revokeVerification
+      tags:
+      - Status and verification
+      summary: Revoke a verified claim
+      description: 'Minimum role: reviewer.'
+      responses:
+        '204':
+          description: Success
+        '404':
+          $ref: '#/components/responses/E404'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: authorityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/AuthorityId'
+        description: Percent-encode the URN.
+      - name: verificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - oidc:
+        - car.review
+  /v1/namespaces:
+    get:
+      operationId: listNamespaces
+      tags:
+      - Administration
+      summary: List namespaces
+      description: 'Minimum role: publisher.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamespacePage'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      security:
+      - oidc:
+        - car.publish
+    post:
+      operationId: addNamespace
+      tags:
+      - Administration
+      summary: Add a namespace and get its DNS record
+      description: 'Minimum role: administrator.'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Namespace'
+        '400':
+          $ref: '#/components/responses/E400'
+        '409':
+          $ref: '#/components/responses/E409'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceInput'
+      security:
+      - oidc:
+        - car.admin
+  /v1/namespaces/{namespace}/check:
+    post:
+      operationId: checkNamespace
+      tags:
+      - Administration
+      summary: Check the DNS record
+      description: 'Minimum role: administrator.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Namespace'
+        '404':
+          $ref: '#/components/responses/E404'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: namespace
+        in: path
+        required: true
+        schema:
+          type: string
+          format: hostname
+      security:
+      - oidc:
+        - car.admin
+  /v1/domains/{domainId}:
+    put:
+      operationId: putDomain
+      tags:
+      - Administration
+      summary: Add or change a domain
+      description: 'Minimum role: administrator.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Domain'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: domainId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Domain'
+      security:
+      - oidc:
+        - car.admin
+  /v1/role-assignments:
+    get:
+      operationId: listRoles
+      tags:
+      - Administration
+      summary: List role assignments
+      description: 'Minimum role: administrator.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleAssignmentPage'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      security:
+      - oidc:
+        - car.admin
+    post:
+      operationId: assignRole
+      tags:
+      - Administration
+      summary: Give a group a role
+      description: 'Minimum role: administrator.'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleAssignment'
+        '400':
+          $ref: '#/components/responses/E400'
+        '409':
+          $ref: '#/components/responses/E409'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleAssignmentInput'
+      security:
+      - oidc:
+        - car.admin
+  /v1/role-assignments/{assignmentId}:
+    delete:
+      operationId: removeRole
+      tags:
+      - Administration
+      summary: Remove a role
+      description: 'Minimum role: administrator.'
+      responses:
+        '204':
+          description: Success
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: assignmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - oidc:
+        - car.admin
+  /v1/audit-events:
+    get:
+      operationId: listAuditEvents
+      tags:
+      - Administration
+      summary: 'Search the audit log; Accept: text/csv exports it'
+      description: 'Minimum role: administrator.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+            text/csv:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: actor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: subject
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      security:
+      - oidc:
+        - car.admin
+  /v1/settings:
+    get:
+      operationId: getSettings
+      tags:
+      - Administration
+      summary: Get settings
+      description: 'Minimum role: administrator.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      security:
+      - oidc:
+        - car.admin
+    put:
+      operationId: putSettings
+      tags:
+      - Administration
+      summary: Change settings
+      description: 'Minimum role: administrator.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '412':
+          $ref: '#/components/responses/E412'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+        description: ETag from the last read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settings'
+      security:
+      - oidc:
+        - car.admin
+components:
+  securitySchemes:
+    oidc:
+      type: openIdConnect
+      openIdConnectUrl: https://idp.example.com/.well-known/openid-configuration
+  responses:
+    E400:
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E401:
+      description: Sign-in required
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E403:
+      description: Role or namespace not allowed
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E404:
+      description: Not found, or not visible to you
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E409:
+      description: Conflicts with current state
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E412:
+      description: Changed since you read it
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E422:
+      description: One or more checks failed
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E429:
+      description: Too many requests
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    AuthorityId:
+      type: string
+      pattern: ^urn:car:[a-z0-9]([a-z0-9.-]*[a-z0-9])?:[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$
+      examples:
+      - urn:car:acme.example:architecture
+    Domain:
+      type: object
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 200
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 1000
+      additionalProperties: false
+    Scope:
+      type: object
+      required:
+      - description
+      - limitations
+      properties:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        limitations:
+          type: array
+          items:
+            type: string
+            maxLength: 1000
+          description: Material exclusions. Send an empty array to state that there are none.
+        boundaries:
+          type: array
+          items:
+            type: string
+            maxLength: 1000
+          description: Organizations, regions or environments the scope is limited to.
+      additionalProperties: false
+    DefinitionSummary:
+      type: object
+      required:
+      - id
+      - kind
+      - name
+      - version
+      - lifecycle
+      properties:
+        id:
+          type: string
+          maxLength: 500
+        kind:
+          type: string
+          enum:
+          - resource-type
+          - relationship-type
+          - capability
+        name:
+          type: string
+          maxLength: 200
+        version:
+          type: string
+          maxLength: 50
+        lifecycle:
+          type: string
+          maxLength: 50
+          description: The authority's own lifecycle term.
+      additionalProperties: false
+    SemanticModel:
+      type: object
+      required:
+      - protocol
+      - crpVersions
+      - entryRef
+      - endpointIds
+      - definitionCategories
+      properties:
+        protocol:
+          const: CRP
+        crpVersions:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        entryRef:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: CRP reference where a consumer starts reading the model. Format to be fixed by CRP.
+        endpointIds:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        definitionCategories:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        index:
+          type: array
+          items:
+            $ref: '#/components/schemas/DefinitionSummary'
+          maxItems: 1000
+          description: Optional publisher-supplied summary for search. Never a substitute for the definitions.
+      additionalProperties: false
+    Selector:
+      type: object
+      required:
+      - type
+      - name
+      - value
+      properties:
+        type:
+          type: string
+          enum:
+          - header
+          - meta
+        name:
+          type: string
+          maxLength: 200
+        value:
+          type: string
+          maxLength: 500
+      additionalProperties: false
+    McpEndpoint:
+      type: object
+      required:
+      - id
+      - uri
+      - transport
+      - mcpVersions
+      - crpVersions
+      - authentication
+      properties:
+        id:
+          type: string
+          pattern: ^[a-z0-9-]{1,40}$
+        name:
+          type: string
+          maxLength: 120
+        uri:
+          type: string
+          format: uri
+          pattern: ^https://
+          maxLength: 2048
+        transport:
+          type: string
+          enum:
+          - streamable-http
+        mcpVersions:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        crpVersions:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        authentication:
+          type: object
+          required:
+          - type
+          properties:
+            type:
+              type: string
+              enum:
+              - none
+              - oauth2
+              - mtls
+            scopes:
+              type: array
+              items:
+                type: string
+            documentation:
+              type: string
+              format: uri
+              maxLength: 2048
+          additionalProperties: false
+        selector:
+          $ref: '#/components/schemas/Selector'
+          description: Required when the endpoint serves several authorities.
+        capabilities:
+          type: array
+          items:
+            type: string
+          description: Definition identifiers available only here, if they differ from the authority as a whole.
+      additionalProperties: false
+    ProtocolSupport:
+      type: object
+      required:
+      - mcp
+      - crp
+      properties:
+        mcp:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        crp:
+          type: array
+          items:
+            type: string
+          minItems: 1
+      additionalProperties: false
+    Visibility:
+      type: object
+      required:
+      - level
+      properties:
+        level:
+          type: string
+          enum:
+          - public
+          - signed-in
+          - groups
+        groups:
+          type: array
+          items:
+            type: string
+      additionalProperties: false
+    CadInput:
+      type: object
+      required:
+      - authorityId
+      - name
+      - description
+      - domains
+      - scope
+      - semanticModel
+      - mcpEndpoints
+      - protocolSupport
+      properties:
+        authorityId:
+          $ref: '#/components/schemas/AuthorityId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        domains:
+          type: array
+          items:
+            $ref: '#/components/schemas/Domain'
+          minItems: 1
+        scope:
+          $ref: '#/components/schemas/Scope'
+        semanticModel:
+          $ref: '#/components/schemas/SemanticModel'
+        mcpEndpoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpEndpoint'
+          minItems: 1
+        protocolSupport:
+          $ref: '#/components/schemas/ProtocolSupport'
+        publisher:
+          type: object
+          required:
+          - name
+          properties:
+            name:
+              type: string
+              maxLength: 200
+            contact:
+              type: string
+              maxLength: 320
+          additionalProperties: false
+        documentation:
+          type: array
+          items:
+            type: string
+            format: uri
+            maxLength: 2048
+        resourceReferences:
+          type: array
+          items:
+            type: string
+            format: uri
+            maxLength: 2048
+        extensions:
+          type: object
+          description: Keys must be namespaced, for example example.com/field.
+          propertyNames:
+            pattern: ^[a-z0-9.-]+/[A-Za-z0-9._-]+$
+      additionalProperties: false
+      description: What a publisher writes.
+    Verification:
+      type: object
+      required:
+      - id
+      - claim
+      - basis
+      - verifiedBy
+      - verifiedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        claim:
+          type: string
+          enum:
+          - publisher-identity
+          - registration-ownership
+          - authority-identity
+          - authority-scope
+          - endpoint-control
+        basis:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        verifiedBy:
+          type: string
+          description: Name of the verifying registry or provider.
+        verifiedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        cadVersion:
+          type: string
+          description: CAD version that was checked.
+      additionalProperties: false
+    Status:
+      type: object
+      required:
+      - registration
+      - operation
+      properties:
+        registration:
+          type: string
+          enum:
+          - active
+          - deprecated
+          - withdrawn
+        operation:
+          type: string
+          enum:
+          - available
+          - unavailable
+        reason:
+          type: string
+          maxLength: 2000
+        replacedBy:
+          $ref: '#/components/schemas/AuthorityId'
+        plannedWithdrawal:
+          type: string
+          format: date
+      additionalProperties: false
+    Origin:
+      type: object
+      required:
+      - type
+      - registry
+      properties:
+        type:
+          type: string
+          enum:
+          - direct
+          - aggregated
+        registry:
+          type: string
+        retrievedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    Cad:
+      type: object
+      required:
+      - authorityId
+      - name
+      - description
+      - domains
+      - scope
+      - semanticModel
+      - mcpEndpoints
+      - protocolSupport
+      - version
+      - status
+      - lastUpdated
+      - verification
+      - origin
+      properties:
+        authorityId:
+          $ref: '#/components/schemas/AuthorityId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        domains:
+          type: array
+          items:
+            $ref: '#/components/schemas/Domain'
+          minItems: 1
+        scope:
+          $ref: '#/components/schemas/Scope'
+        semanticModel:
+          $ref: '#/components/schemas/SemanticModel'
+        mcpEndpoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpEndpoint'
+          description: Empty only when the registration is withdrawn.
+        protocolSupport:
+          $ref: '#/components/schemas/ProtocolSupport'
+        publisher:
+          type: object
+          required:
+          - name
+          properties:
+            name:
+              type: string
+              maxLength: 200
+            contact:
+              type: string
+              maxLength: 320
+          additionalProperties: false
+        documentation:
+          type: array
+          items:
+            type: string
+            format: uri
+            maxLength: 2048
+        resourceReferences:
+          type: array
+          items:
+            type: string
+            format: uri
+            maxLength: 2048
+        extensions:
+          type: object
+          description: Keys must be namespaced, for example example.com/field.
+          propertyNames:
+            pattern: ^[a-z0-9.-]+/[A-Za-z0-9._-]+$
+        version:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        status:
+          $ref: '#/components/schemas/Status'
+        lastUpdated:
+          type: string
+          format: date-time
+        verification:
+          type: array
+          items:
+            $ref: '#/components/schemas/Verification'
+        origin:
+          $ref: '#/components/schemas/Origin'
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+          description: Returned only to publishers of this authority, reviewers and administrators.
+      additionalProperties: false
+      description: 'What the registry returns: CadInput plus fields only the registry writes.'
+      allOf:
+      - if:
+          properties:
+            status:
+              properties:
+                registration:
+                  enum:
+                  - active
+                  - deprecated
+        then:
+          properties:
+            mcpEndpoints:
+              minItems: 1
+    AuthoritySummary:
+      type: object
+      required:
+      - authorityId
+      - name
+      - description
+      - domains
+      - scope
+      - version
+      - status
+      - semanticModel
+      - verifiedClaims
+      - origin
+      - cadRef
+      properties:
+        authorityId:
+          $ref: '#/components/schemas/AuthorityId'
+        name:
+          type: string
+        description:
+          type: string
+        domains:
+          type: array
+          items:
+            $ref: '#/components/schemas/Domain'
+        scope:
+          $ref: '#/components/schemas/Scope'
+        version:
+          type: string
+        status:
+          $ref: '#/components/schemas/Status'
+        semanticModel:
+          $ref: '#/components/schemas/SemanticModel'
+        verifiedClaims:
+          type: array
+          items:
+            type: string
+        origin:
+          $ref: '#/components/schemas/Origin'
+        matchedOn:
+          type: array
+          items:
+            type: string
+          description: CAD fields that matched the text search.
+        cadRef:
+          type: string
+          format: uri
+          maxLength: 2048
+      additionalProperties: false
+    AuthorityPage:
+      type: object
+      required:
+      - items
+      - completeness
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthoritySummary'
+        completeness:
+          type: string
+          enum:
+          - complete
+          - partial
+        nextCursor:
+          type: string
+          description: Present exactly when completeness is partial.
+        total:
+          type: integer
+          minimum: 0
+          description: Number of matches the caller can see.
+      additionalProperties: false
+    DomainEntry:
+      type: object
+      required:
+      - id
+      - name
+      - authorityCount
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        authorityCount:
+          type: integer
+          minimum: 0
+          description: Active and deprecated authorities the caller can see.
+      additionalProperties: false
+    DomainPage:
+      type: object
+      required:
+      - items
+      - completeness
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DomainEntry'
+        completeness:
+          type: string
+          enum:
+          - complete
+          - partial
+        nextCursor:
+          type: string
+          description: Present exactly when completeness is partial.
+        total:
+          type: integer
+          minimum: 0
+          description: Number of matches the caller can see.
+      additionalProperties: false
+    EndpointCheck:
+      type: object
+      required:
+      - endpointId
+      - result
+      - checkedAt
+      properties:
+        endpointId:
+          type: string
+        result:
+          type: string
+          enum:
+          - reachable
+          - unreachable
+          - version-mismatch
+        checkedAt:
+          type: string
+          format: date-time
+        detail:
+          type: string
+      additionalProperties: false
+    EndpointList:
+      type: object
+      required:
+      - authorityId
+      - cadVersion
+      - status
+      - endpoints
+      properties:
+        authorityId:
+          $ref: '#/components/schemas/AuthorityId'
+        cadVersion:
+          type: string
+        status:
+          $ref: '#/components/schemas/Status'
+        endpoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpEndpoint'
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointCheck'
+      additionalProperties: false
+    VersionEntry:
+      type: object
+      required:
+      - version
+      - publishedAt
+      - publishedBy
+      properties:
+        version:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        publishedBy:
+          type: string
+        changedFields:
+          type: array
+          items:
+            type: string
+      additionalProperties: false
+    VersionPage:
+      type: object
+      required:
+      - items
+      - completeness
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/VersionEntry'
+        completeness:
+          type: string
+          enum:
+          - complete
+          - partial
+        nextCursor:
+          type: string
+          description: Present exactly when completeness is partial.
+        total:
+          type: integer
+          minimum: 0
+          description: Number of matches the caller can see.
+      additionalProperties: false
+    CheckResult:
+      type: object
+      required:
+      - check
+      - passed
+      properties:
+        check:
+          type: string
+          enum:
+          - schema
+          - identifier
+          - namespace
+          - endpoint
+          - selector
+        passed:
+          type: boolean
+        path:
+          type: string
+          description: JSON Pointer to the field.
+        message:
+          type: string
+      additionalProperties: false
+    DraftInput:
+      type: object
+      required:
+      - cad
+      - visibility
+      properties:
+        cad:
+          type: object
+          description: A CadInput that may still be incomplete. Validated in full on submit.
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+      additionalProperties: false
+    Draft:
+      type: object
+      required:
+      - id
+      - state
+      - cad
+      - visibility
+      - createdBy
+      - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - returned
+          - published
+        authorityId:
+          $ref: '#/components/schemas/AuthorityId'
+        baseVersion:
+          type: string
+          description: Published version this draft changes. Absent for a new authority.
+        cad:
+          type: object
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckResult'
+        changes:
+          type: array
+          items:
+            type: object
+            required:
+            - path
+            properties:
+              path:
+                type: string
+              before: {}
+              after: {}
+            additionalProperties: false
+        reviewNote:
+          type: string
+        createdBy:
+          type: string
+        submittedBy:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    DraftPage:
+      type: object
+      required:
+      - items
+      - completeness
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Draft'
+        completeness:
+          type: string
+          enum:
+          - complete
+          - partial
+        nextCursor:
+          type: string
+          description: Present exactly when completeness is partial.
+        total:
+          type: integer
+          minimum: 0
+          description: Number of matches the caller can see.
+      additionalProperties: false
+    CheckReport:
+      type: object
+      required:
+      - passed
+      - checks
+      properties:
+        passed:
+          type: boolean
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckResult'
+      additionalProperties: false
+    VerificationInput:
+      type: object
+      required:
+      - claim
+      - basis
+      properties:
+        claim:
+          type: string
+          enum:
+          - publisher-identity
+          - registration-ownership
+          - authority-identity
+          - authority-scope
+          - endpoint-control
+        basis:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        expiresAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    Namespace:
+      type: object
+      required:
+      - name
+      - state
+      properties:
+        name:
+          type: string
+          format: hostname
+        state:
+          type: string
+          enum:
+          - pending
+          - verified
+          - failed
+        record:
+          type: object
+          required:
+          - type
+          - name
+          - value
+          properties:
+            type:
+              const: TXT
+            name:
+              type: string
+            value:
+              type: string
+          additionalProperties: false
+        verifiedAt:
+          type: string
+          format: date-time
+        lastCheckedAt:
+          type: string
+          format: date-time
+        publisherGroups:
+          type: array
+          items:
+            type: string
+        authorityCount:
+          type: integer
+          minimum: 0
+          description: Every identifier in use, including withdrawn ones.
+      additionalProperties: false
+    NamespacePage:
+      type: object
+      required:
+      - items
+      - completeness
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Namespace'
+        completeness:
+          type: string
+          enum:
+          - complete
+          - partial
+        nextCursor:
+          type: string
+          description: Present exactly when completeness is partial.
+        total:
+          type: integer
+          minimum: 0
+          description: Number of matches the caller can see.
+      additionalProperties: false
+    RoleAssignment:
+      type: object
+      required:
+      - id
+      - group
+      - role
+      properties:
+        id:
+          type: string
+          format: uuid
+        group:
+          type: string
+        role:
+          type: string
+          enum:
+          - reader
+          - publisher
+          - reviewer
+          - administrator
+        namespace:
+          type: string
+          format: hostname
+          description: Required for publisher.
+      additionalProperties: false
+    RoleAssignmentInput:
+      type: object
+      required:
+      - group
+      - role
+      properties:
+        group:
+          type: string
+        role:
+          type: string
+          enum:
+          - reader
+          - publisher
+          - reviewer
+          - administrator
+        namespace:
+          type: string
+          format: hostname
+      additionalProperties: false
+    AuditEvent:
+      type: object
+      required:
+      - id
+      - at
+      - actor
+      - action
+      - subject
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+        action:
+          type: string
+        subject:
+          type: string
+        detail:
+          type: object
+      additionalProperties: false
+    AuditPage:
+      type: object
+      required:
+      - items
+      - completeness
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        completeness:
+          type: string
+          enum:
+          - complete
+          - partial
+        nextCursor:
+          type: string
+          description: Present exactly when completeness is partial.
+        total:
+          type: integer
+          minimum: 0
+          description: Number of matches the caller can see.
+      additionalProperties: false
+    Settings:
+      type: object
+      required:
+      - name
+      - operator
+      - contact
+      - reviewRequired
+      - anonymousDiscovery
+      - endpointChecks
+      properties:
+        name:
+          type: string
+        operator:
+          type: string
+        contact:
+          type: string
+        reviewRequired:
+          type: boolean
+        anonymousDiscovery:
+          type: boolean
+        endpointChecks:
+          type: boolean
+      additionalProperties: false
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckResult'
+      description: RFC 9457 problem details.
+    ReviewNote:
+      type: object
+      required: []
+      properties:
+        note:
+          type: string
+          maxLength: 2000
+      additionalProperties: false
+    ReturnNote:
+      type: object
+      required:
+      - note
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      additionalProperties: false
+    NamespaceInput:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          format: hostname
+      additionalProperties: false
+    RoleAssignmentPage:
+      type: object
+      required:
+      - items
+      - completeness
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleAssignment'
+        completeness:
+          type: string
+          enum:
+          - complete
+          - partial
+        nextCursor:
+          type: string
+          description: Present exactly when completeness is partial.
+        total:
+          type: integer
+          minimum: 0
+          description: Number of matches the caller can see.
+      additionalProperties: false
