@@ -7,6 +7,7 @@ Third-party components included in or required by this implementation, with thei
 | Component | Version | License | Source |
 |---|---|---|---|
 | @hono/node-server (used by @modelcontextprotocol/node) | 2.1.13 | MIT | https://github.com/honojs/node-server |
+| @modelcontextprotocol/client (the smoke test; with eventsource, eventsource-parser, jose and pkce-challenge, all MIT) | 2.6.0 | Apache-2.0 | https://github.com/modelcontextprotocol/typescript-sdk |
 | @modelcontextprotocol/node | 2.1.3 | Apache-2.0 | https://github.com/modelcontextprotocol/typescript-sdk |
 | @modelcontextprotocol/server (and @modelcontextprotocol/core) | 2.6.0 | Apache-2.0 | https://github.com/modelcontextprotocol/typescript-sdk |
 | @opentelemetry/api | 1.10.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-js |
@@ -65,7 +66,6 @@ The portal is compiled to static files served by the registry; these libraries a
 | @tailwindcss/vite, tailwindcss | 4.3.5 | MIT | https://github.com/tailwindlabs/tailwindcss |
 | @testing-library/jest-dom | 8.0.0 | MIT | https://github.com/testing-library/jest-dom |
 | @testing-library/react | 16.3.3 | MIT | https://github.com/testing-library/react-testing-library |
-| @modelcontextprotocol/client | 2.6.0 | Apache-2.0 | https://github.com/modelcontextprotocol/typescript-sdk |
 | @types/* (cors, express, node, pg, react, react-dom, supertest) | various | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | @vitejs/plugin-react | 6.3.1 | MIT | https://github.com/vitejs/vite-plugin-react |
 | eslint-plugin-react-hooks | 7.1.1 | MIT | https://github.com/facebook/react |

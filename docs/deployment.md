@@ -2,6 +2,10 @@
 
 The registry is one container image and one PostgreSQL database (version 15 or later). It holds no state of its own, so any number of instances can run behind a load balancer.
 
+## The image
+
+Every merge to `main` that passes the build publishes `ghcr.io/context-retrieval-protocol/car-community:<commit>` (the full commit hash) and moves `:main` to it. Deploy by commit hash, so you know exactly what runs and can go back to the version before.
+
 ## Database
 
 Create the database and a login role for the service, as the database owner:
@@ -22,6 +26,9 @@ Migrations grant `car_app` the rights the service needs: it may read and change 
    ```
 
 2. Start or replace the service containers with `DATABASE_URL` set (see [configuration.md](configuration.md)).
+3. Run the [smoke test](#smoke-test) against the public addresses.
+
+If the new version does not come up, start the previous image again. Migrations only ever add, so the previous version runs on the migrated database.
 
 ## Example content
 
@@ -57,6 +64,49 @@ REST and MCP requests count together. Each caller may make 60 requests a minute 
 ## Portal
 
 The service serves the built portal from `/` (the folder in `PORTAL_DIST`; the image sets it). Any address that is not `/v1`, `/mcp`, `/healthz` or `/readyz` and asks for HTML gets the portal's page, which then shows the right screen, so portal addresses can be bookmarked and shared. The portal reads the same REST API as everyone else, with the same sign-in, visibility and rate limits. The licenses of the fonts it carries are served at `/licenses/`.
+
+## Behind a reverse proxy
+
+Terminate TLS in a proxy and pass requests to port 8480. Set:
+
+- `PUBLIC_URL` to the public `https://` address, so links the registry returns use it;
+- `TRUST_PROXY` to the number of proxies in front of the registry (1 for a single proxy), so rate limits count callers, not the proxy;
+- `MCP_HOST` to the MCP hostname when agents get one of their own, and route that hostname to the same containers.
+
+An example for [Caddy](https://caddyserver.com/), which obtains and renews the certificates itself, with a second hostname that redirects to the first:
+
+```caddyfile
+registry.example.org, mcp.example.org {
+	reverse_proxy registry:8480
+}
+
+old-name.example.org {
+	redir https://registry.example.org{uri} permanent
+}
+```
+
+## Telemetry
+
+With `OTEL_EXPORTER_OTLP_ENDPOINT` set, the registry exports traces, metrics and its log lines over OTLP; the standard `OTEL_*` variables choose the protocol and exporters. The default protocol is `http/protobuf` (port 4318 on most collectors). If your collector takes no metrics, set `OTEL_METRICS_EXPORTER=none`. Log lines go to standard output either way.
+
+## Smoke test
+
+The image carries a read-only check of a running registry, as its users reach it from outside:
+
+```bash
+docker run --rm ghcr.io/context-retrieval-protocol/car-community:<commit> node dist/scripts/smoke-test.js \
+  https://registry.example.org --mcp https://mcp.example.org/ --alias https://old-name.example.org
+```
+
+| Check | Passes when |
+|---|---|
+| The registry is ready | `/readyz` answers 200 |
+| The portal loads | `/` is the portal's page, and every script and stylesheet it names comes back as a script or stylesheet |
+| REST discovery answers | `GET /v1/authorities` answers 200 without sign-in, with a body the contract allows |
+| An MCP client calls ca_discover | The official MCP client connects on the current protocol revision, is offered every tool of the contract and calls `ca_discover` without an error |
+| An alias redirects | Each `--alias` answers with a permanent redirect to the same path and query on the registry |
+
+Every check runs even when an earlier one fails; the command exits 1 if any failed. Discovery must be open to anonymous callers on the target. From a checkout, `npm run smoke:dev --workspace server -- <url> ...` runs the same checks.
 
 ## Health
 

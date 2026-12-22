@@ -1,6 +1,8 @@
 name: CI
 
-# Builds and tests main after every merge. Pull requests are checked locally before review (DEVELOPING.md).
+# Builds and tests main after every merge, then publishes the image to GitHub's container registry as
+# ghcr.io/context-retrieval-protocol/car-community:<commit> and :main. Pull requests are checked locally before review
+# (DEVELOPING.md).
 on:
   push:
     branches: [main]
@@ -12,6 +14,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/context-retrieval-protocol/car-community
     services:
       postgres:
         image: postgres:17
@@ -42,4 +49,12 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Build the image
-        run: docker build -f docker/Dockerfile -t car-community:ci .
+        run: docker build -f docker/Dockerfile --build-arg REVISION=${{ github.sha }} -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:main" .
+      - name: Publish the image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:main"
