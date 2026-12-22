@@ -8,12 +8,15 @@ Every merge to `main` that passes the build publishes `ghcr.io/context-retrieval
 
 ## Database
 
-Create the database and a login role for the service, as the database owner:
+Create the database and a login role for the service, as the database owner, and make the owner a member of `car_app`:
 
 ```sql
 CREATE ROLE car_app NOLOGIN;
 CREATE ROLE car_service LOGIN PASSWORD '...' IN ROLE car_app;
+GRANT car_app TO <owner>;
 ```
+
+The migrations create the job worker's schema owned by `car_app`, which PostgreSQL 16 and later allow only to a member of that role ("must be able to SET ROLE"). A superuser owner needs no grant.
 
 Migrations grant `car_app` the rights the service needs: it may read and change every registry table, but may only add to and read the audit log (`audit_events`). They also give `car_app` the right to create schemas in the database, which the job worker's own migrations need.
 
