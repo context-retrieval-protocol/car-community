@@ -42,7 +42,7 @@ To work on the code, see [DEVELOPING.md](DEVELOPING.md). Configuration is descri
 | [`portal/`](portal/) | The web portal |
 | [`docker/`](docker/) | Image and local Docker Compose stack |
 | [`config/`](config/) | Configuration |
-| [`docs/`](docs/) | Configuration, deployment and dependency license documentation |
+| [`docs/`](docs/) | The [specification](docs/specification/) this implementation follows, and configuration, deployment and dependency license documentation |
 | [`examples/`](examples/) | Examples |
 | [`scripts/`](scripts/) | Development and release scripts |
 

@@ -1,6 +1,6 @@
 # Contracts
 
-The registry's interfaces, as published with the CAR specification. They are the single source of truth: the server's request checks, the MCP tools, the portal's API client and the contract tests all read these files. Nothing here is edited by hand.
+The registry's interfaces, as published with the CAR specification. They are the single source of truth: the server's request checks, the MCP tools, the portal's API client and the contract tests all read these files. Nothing here is edited by hand. The specification they belong to is in [docs/specification](../docs/specification/).
 
 | File | What it defines |
 |---|---|
