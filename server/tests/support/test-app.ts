@@ -1,0 +1,95 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Request } from "express";
+import type { Response } from "supertest";
+import { expect } from "vitest";
+import { createApp } from "../../src/app.js";
+import { loadConfig } from "../../src/config/config.js";
+import { createContainer, type Container } from "../../src/container.js";
+import type { PrismaClient } from "../../src/generated/prisma/client.js";
+import type { Authenticator } from "../../src/lib/auth/authenticator.js";
+import { Caller, type Role } from "../../src/lib/caller.js";
+import { Contracts } from "../../src/lib/contracts.js";
+import type { SeedAuthority, SeedDomain } from "../../src/services/seed/seed-import.service.js";
+import { silentLog } from "./fixtures.js";
+
+/** Header a test sets to call as someone: JSON {role?, subject?, groups?, namespaces?}. Test builds only. */
+export const AS = "x-test-caller";
+
+export interface TestCaller {
+  role?: Role;
+  subject?: string;
+  groups?: string[];
+  namespaces?: string[];
+}
+
+export function as(caller: TestCaller): string {
+  return JSON.stringify(caller);
+}
+
+/** Signs in whoever the test header names; anonymous without it. Stands in for OpenID Connect until plan step 6. */
+class HeaderAuthenticator implements Authenticator {
+  async authenticate(req: Request): Promise<Caller> {
+    const header = req.get(AS);
+    if (!header) return Caller.anonymous();
+    const c = JSON.parse(header) as TestCaller;
+    return Caller.signedIn({ subject: c.subject ?? `test-${c.role ?? "member"}`, groups: c.groups ?? [] }, c.role ? [c.role] : [], c.namespaces ?? []);
+  }
+}
+
+export function testContainer(db: PrismaClient, options: { inMemoryRateLimits?: boolean } = {}): Container {
+  return createContainer(loadConfig({ ...process.env, PUBLIC_URL: "https://registry.test" }), {
+    db,
+    authenticator: new HeaderAuthenticator(),
+    inMemoryRateLimits: options.inMemoryRateLimits ?? true,
+  });
+}
+
+export function testApp(container: Container) {
+  return createApp(container);
+}
+
+/** Asserts a response's status and that its body matches the contract for that operation and status. */
+export function expectContract(res: Response, operationId: string, status: number): void {
+  expect(res.status, JSON.stringify(res.body)).toBe(status);
+  const check = Contracts.instance().responseValidator(operationId, status)(res.body);
+  expect(check.ok ? [] : check.issues).toEqual([]);
+}
+
+/** Empties the registry's tables (the audit log stays: it cannot be emptied) and sets anonymous discovery. */
+export async function resetRegistry(db: PrismaClient, settings: { anonymousDiscovery: boolean }): Promise<void> {
+  await db.$transaction([
+    db.verification.deleteMany(),
+    db.endpointCheck.deleteMany(),
+    db.authorityVersion.deleteMany(),
+    db.authority.deleteMany(),
+    db.draft.deleteMany(),
+    db.roleAssignment.deleteMany(),
+    db.namespace.deleteMany(),
+    db.domain.deleteMany(),
+    db.rateLimit.deleteMany(),
+    db.settings.update({ where: { id: 1 }, data: settings }),
+  ]);
+}
+
+const EXAMPLES = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "examples");
+
+export function exampleAuthorities(): SeedAuthority[] {
+  return readdirSync(join(EXAMPLES, "authorities"))
+    .filter((f) => f.endsWith(".json"))
+    .sort()
+    .map((f) => JSON.parse(readFileSync(join(EXAMPLES, "authorities", f), "utf8")) as SeedAuthority);
+}
+
+export function exampleDomains(): SeedDomain[] {
+  return JSON.parse(readFileSync(join(EXAMPLES, "domains.json"), "utf8")) as SeedDomain[];
+}
+
+export const seedContext = { requestId: "test-seed", caller: Caller.system("seed"), log: silentLog };
+
+/** Imports the examples, as npm run seed:examples does. */
+export async function seedExamples(container: Container): Promise<void> {
+  await container.services.seed.importDomains(seedContext, exampleDomains());
+  for (const entry of exampleAuthorities()) await container.services.seed.importAuthority(seedContext, entry);
+}

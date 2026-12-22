@@ -6,8 +6,8 @@
   "type": "module",
   "main": "dist/main.js",
   "scripts": {
-    "build": "npm run db:generate && tsc -p tsconfig.build.json",
-    "typecheck": "npm run db:generate && tsc --noEmit",
+    "build": "npm run generate && tsc -p tsconfig.build.json",
+    "typecheck": "npm run generate && tsc --noEmit",
     "dev": "tsx watch --import ./src/telemetry.ts src/main.ts",
     "start": "node --import ./dist/telemetry.js dist/main.js",
     "migrate": "node dist/scripts/migrate.js",
@@ -15,7 +15,11 @@
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
-    "migrate:dev": "tsx src/scripts/migrate.ts"
+    "migrate:dev": "tsx src/scripts/migrate.ts",
+    "contract:generate": "openapi-typescript ../contracts/car-openapi.yaml -o src/generated/contract.ts",
+    "generate": "npm run db:generate && npm run contract:generate",
+    "seed:examples": "node dist/scripts/seed-examples.js",
+    "seed:examples:dev": "tsx src/scripts/seed-examples.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
@@ -36,6 +40,7 @@
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "prisma": "~7.10.1",
+    "rate-limiter-flexible": "^11.9.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
@@ -45,6 +50,7 @@
     "@types/node": "^24.0.0",
     "@types/pg": "^8.15.0",
     "@types/supertest": "^6.0.3",
+    "openapi-typescript": "^7.13.0",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
     "vitest": "^5.1.2"

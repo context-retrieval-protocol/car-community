@@ -1,6 +1,6 @@
 # Configuration
 
-The registry reads its configuration from environment variables when it starts. A missing or malformed value stops it at start with a message naming the variable. Settings that administrators change while the registry runs (review policy, anonymous discovery, endpoint checks) are kept in the database, not here.
+The registry reads its configuration from environment variables when it starts. A missing or malformed value stops it at start with a message naming the variable. Settings that administrators change while the registry runs (review policy, anonymous discovery, endpoint checks) are kept in the database, not here. Each instance reads them again at most every five seconds.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -16,6 +16,8 @@ The registry reads its configuration from environment variables when it starts. 
 | `RUN_JOBS_IN_PROCESS` | `true` | Run scheduled jobs inside the service. Set `false` when a separate worker process runs them. |
 | `PORTAL_DIST` | `../portal/dist` | Folder of the built portal. The image sets it. |
 | `CONTRACTS_DIR` | the repository's `contracts/` | Folder of the contract files. The image sets it. |
+| `EXAMPLES_DIR` | the repository's `examples/` | Folder the seed import reads. The image sets it. |
+| `SHADOW_DATABASE_URL` | none | Development only: an empty database Prisma uses to check that migrations match the schema |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none | OpenTelemetry collector. When set, traces and metrics are exported over OTLP. Other standard `OTEL_*` variables apply. |
 | `OTEL_SERVICE_NAME` | `car-community` | Service name in telemetry and logs |
 

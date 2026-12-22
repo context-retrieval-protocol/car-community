@@ -4,8 +4,8 @@ import { asApplicationRole, testDb } from "../support/database.js";
 const db = testDb();
 afterAll(() => db.$disconnect());
 
-describe("First migration", () => {
-  it("creates all ten tables of the data model", async () => {
+describe("Migrations", () => {
+  it("create the ten tables of the data model and the rate-limit table", async () => {
     const rows = await db.$queryRaw<{ table_name: string }[]>`
       SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> '_prisma_migrations' ORDER BY table_name`;
     expect(rows.map((r) => r.table_name)).toEqual([
@@ -16,16 +16,24 @@ describe("First migration", () => {
       "drafts",
       "endpoint_checks",
       "namespaces",
+      "rate_limits",
       "role_assignments",
       "settings",
       "verifications",
     ]);
   });
 
-  it("holds exactly one settings row, with review on and anonymous discovery off", async () => {
-    const settings = await db.settings.findMany();
-    expect(settings).toHaveLength(1);
-    expect(settings[0]).toMatchObject({ id: 1, reviewRequired: true, anonymousDiscovery: false, endpointChecks: true });
+  it("holds exactly one settings row, defaulting to review on and anonymous discovery off", async () => {
+    expect(await db.settings.count()).toBe(1);
+    const defaults = await db.$queryRaw<{ column_name: string; column_default: string }[]>`
+      SELECT column_name, column_default FROM information_schema.columns
+      WHERE table_name = 'settings' AND column_name IN ('review_required', 'anonymous_discovery', 'endpoint_checks')
+      ORDER BY column_name`;
+    expect(defaults).toEqual([
+      { column_name: "anonymous_discovery", column_default: "false" },
+      { column_name: "endpoint_checks", column_default: "true" },
+      { column_name: "review_required", column_default: "true" },
+    ]);
     await expect(db.settings.create({ data: { id: 2, name: "x", operator: "x", contact: "x" } })).rejects.toThrow();
   });
 

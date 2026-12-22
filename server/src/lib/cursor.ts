@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { BadRequestError } from "./errors.js";
 
 /**
@@ -16,6 +17,17 @@ export const Cursor = {
   encode(queryKey: string, key: (string | number)[]): string {
     const body: CursorBody = { v: 1, q: queryKey, k: key };
     return Buffer.from(JSON.stringify(body), "utf8").toString("base64url");
+  },
+
+  /** A short fingerprint of a query (its filters and sort, not its limit or cursor), to bind cursors to it. */
+  queryKey(query: Record<string, unknown>): string {
+    const stable = (value: unknown): unknown =>
+      Array.isArray(value)
+        ? value.map(stable)
+        : value && typeof value === "object"
+          ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, stable((value as Record<string, unknown>)[k])]))
+          : value;
+    return createHash("sha256").update(JSON.stringify(stable(query))).digest("base64url").slice(0, 16);
   },
 
   decode(cursor: string, queryKey: string): (string | number)[] {

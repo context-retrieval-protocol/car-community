@@ -1,0 +1,80 @@
+{
+  "cad": {
+    "authorityId": "urn:car:acme.example:platform-security",
+    "name": "Platform Security Authority",
+    "description": "Security controls and threat models for services on the Acme platform.",
+    "domains": [
+      {
+        "id": "security",
+        "name": "Security",
+        "description": "Security policies and controls"
+      }
+    ],
+    "scope": {
+      "description": "Security controls for services on the Acme platform.",
+      "limitations": [
+        "Does not cover physical security."
+      ]
+    },
+    "semanticModel": {
+      "protocol": "CRP",
+      "crpVersions": [
+        "0.1"
+      ],
+      "entryRef": "crp://acme.example/platform-security",
+      "endpointIds": [
+        "primary"
+      ],
+      "definitionCategories": [
+        "resource-type",
+        "relationship-type"
+      ],
+      "index": [
+        {
+          "id": "acme.control",
+          "kind": "resource-type",
+          "name": "Security control",
+          "version": "1",
+          "lifecycle": "approved"
+        },
+        {
+          "id": "acme.mitigates",
+          "kind": "relationship-type",
+          "name": "Mitigates",
+          "version": "1",
+          "lifecycle": "approved"
+        }
+      ]
+    },
+    "mcpEndpoints": [
+      {
+        "id": "primary",
+        "uri": "https://context.acme.example/platform-security/mcp",
+        "transport": "streamable-http",
+        "mcpVersions": [
+          "2026-07-28"
+        ],
+        "crpVersions": [
+          "0.1"
+        ],
+        "authentication": {
+          "type": "oauth2",
+          "scopes": [
+            "context.read"
+          ]
+        }
+      }
+    ],
+    "protocolSupport": {
+      "mcp": [
+        "2026-07-28"
+      ],
+      "crp": [
+        "0.1"
+      ]
+    }
+  },
+  "visibility": {
+    "level": "signed-in"
+  }
+}

@@ -9,7 +9,7 @@ async function worker(): Promise<void> {
   const runner = await container.jobs.start({ connectionString: settings.DATABASE_URL, concurrency: 4, log: logger("jobs") });
   const stop = async () => {
     await runner.stop();
-    await container.db.$disconnect();
+    await container.close();
     process.exit(0);
   };
   process.once("SIGTERM", () => void stop());

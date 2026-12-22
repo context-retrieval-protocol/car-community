@@ -2,7 +2,7 @@
 
 An open-source, community-maintained implementation of the [Context Authority Registry (CAR) specification](https://github.com/context-retrieval-protocol/car-specification), licensed under the [Apache License 2.0](LICENSE).
 
-> **Status:** Implementation has started. The service, database and Docker packaging are in place; no CAR operations are served yet. It does not claim conformance to CAR; conformance will be claimed only after the implementation has been tested against a released version of the specification.
+> **Status:** Implementation has started. Discovery is served over REST (`/v1/authorities`, `/v1/domains`); registration, the MCP server and the portal are being built. It does not claim conformance to CAR; conformance will be claimed only after the implementation has been tested against a released version of the specification.
 
 ## Goals
 
@@ -29,7 +29,7 @@ You need Docker. From the repository root:
 docker compose -f docker/docker-compose.yml up --build
 ```
 
-This starts PostgreSQL, Keycloak (sign-in for local development), runs the database migrations and starts the registry at http://localhost:8480. `/healthz` answers while the process runs; `/readyz` answers while the database and the job worker do.
+This starts PostgreSQL, Keycloak (sign-in for local development), runs the database migrations, imports the example authorities and starts the registry at http://localhost:8480. `/healthz` answers while the process runs; `/readyz` answers while the database and the job worker do.
 
 To work on the code, see [DEVELOPING.md](DEVELOPING.md). Configuration is described in [docs/configuration.md](docs/configuration.md) and deployment in [docs/deployment.md](docs/deployment.md).
 

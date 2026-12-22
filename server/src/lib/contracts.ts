@@ -145,6 +145,8 @@ export class Contracts {
         allErrors: true,
         strict: true,
         strictRequired: false,
+        // The contract uses if/then without repeating "type" (Cad), which is valid JSON Schema.
+        strictTypes: false,
         allowUnionTypes: true,
         coerceTypes: lenient ? "array" : false,
         useDefaults: lenient,
@@ -281,7 +283,7 @@ export class Contracts {
   /** Tool inputs arrive as JSON, so types are not coerced, but defaults are filled in. */
   private inputToolAjv(): Ajv2020 {
     if (!this.toolInputAjv) {
-      this.toolInputAjv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false, allowUnionTypes: true, useDefaults: true });
+      this.toolInputAjv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false, strictTypes: false, allowUnionTypes: true, useDefaults: true });
       addFormats(this.toolInputAjv);
     }
     return this.toolInputAjv;

@@ -7,7 +7,7 @@ import type { Logger } from "pino";
  * inside the service or as a separate worker process (RUN_JOBS_IN_PROCESS).
  */
 export interface JobDefinition<TPayload = unknown> {
-  /** Unique task name, dotted: endpoint-checks.run */
+  /** Unique task name, area:action, for example endpoint-checks:run (graphile-worker allows no dots). */
   name: string;
   /** Optional crontab schedule (graphile-worker syntax), for example "0 * * * *" for hourly. */
   schedule?: string;
@@ -18,11 +18,15 @@ export function defineJob<TPayload>(job: JobDefinition<TPayload>): JobDefinition
   return job;
 }
 
+/** The task names graphile-worker accepts in a crontab. */
+const JOB_NAME = /^[A-Za-z_][A-Za-z0-9_:-]*$/;
+
 export class JobRegistry {
   private readonly jobs = new Map<string, JobDefinition>();
 
   register(...jobs: JobDefinition<never>[]): this {
     for (const job of jobs) {
+      if (!JOB_NAME.test(job.name)) throw new Error(`Job name ${job.name} is not valid: use letters, digits, _, - and :`);
       if (this.jobs.has(job.name)) throw new Error(`Job ${job.name} is registered twice`);
       this.jobs.set(job.name, job as JobDefinition);
     }

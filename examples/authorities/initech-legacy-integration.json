@@ -1,0 +1,63 @@
+{
+  "cad": {
+    "authorityId": "urn:car:initech.example:legacy-integration",
+    "name": "Legacy Integration Authority",
+    "description": "Integration contracts of Initech systems retired in 2026.",
+    "domains": [
+      {
+        "id": "architecture",
+        "name": "Architecture",
+        "description": "Architecture decisions, principles and standards"
+      }
+    ],
+    "scope": {
+      "description": "Integration contracts of retired Initech systems.",
+      "limitations": []
+    },
+    "semanticModel": {
+      "protocol": "CRP",
+      "crpVersions": [
+        "0.1"
+      ],
+      "entryRef": "crp://initech.example/legacy-integration",
+      "endpointIds": [
+        "primary"
+      ],
+      "definitionCategories": [
+        "relationship-type"
+      ]
+    },
+    "mcpEndpoints": [
+      {
+        "id": "primary",
+        "uri": "https://context.initech.example/legacy/mcp",
+        "transport": "streamable-http",
+        "mcpVersions": [
+          "2025-11-25"
+        ],
+        "crpVersions": [
+          "0.1"
+        ],
+        "authentication": {
+          "type": "oauth2",
+          "scopes": [
+            "context.read"
+          ]
+        }
+      }
+    ],
+    "protocolSupport": {
+      "mcp": [
+        "2025-11-25"
+      ],
+      "crp": [
+        "0.1"
+      ]
+    }
+  },
+  "status": {
+    "registration": "withdrawn",
+    "operation": "unavailable",
+    "reason": "The systems it described were retired."
+  }
+}

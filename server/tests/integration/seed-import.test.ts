@@ -1,0 +1,61 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { RegistryError } from "../../src/lib/errors.js";
+import { MAX_CAD_BYTES } from "../../src/services/seed/seed-import.service.js";
+import { testDb } from "../support/database.js";
+import { exampleAuthorities, resetRegistry, seedContext, seedExamples, testContainer } from "../support/test-app.js";
+
+const db = testDb();
+const container = testContainer(db);
+const seed = container.services.seed;
+
+beforeAll(async () => {
+  await resetRegistry(db, { anonymousDiscovery: false });
+  await seedExamples(container);
+});
+afterAll(() => container.close());
+
+describe("Seed import", () => {
+  it("imports every example, adding their namespaces awaiting proof of control", async () => {
+    expect(await db.authority.count()).toBe(6);
+    const namespaces = await db.namespace.findMany({ orderBy: { name: "asc" } });
+    expect(namespaces.map((n) => [n.name, n.state])).toEqual([
+      ["acme.example", "pending"],
+      ["globex.example", "pending"],
+      ["initech.example", "pending"],
+    ]);
+    expect(namespaces[0]?.challengeName).toBe("_car-challenge.acme.example");
+    expect(namespaces[0]?.challengeValue).toMatch(/^car-verification=[0-9a-f]{32}$/);
+  });
+
+  it("changes nothing when run again", async () => {
+    for (const entry of exampleAuthorities()) expect(await seed.importAuthority(seedContext, entry)).toBe("unchanged");
+    expect(await db.authorityVersion.count()).toBe(6);
+  });
+
+  it("records each import in the audit log as the seed", async () => {
+    const events = await db.auditEvent.findMany({ where: { action: "authority.imported", subject: "urn:car:acme.example:architecture" } });
+    expect(events.at(-1)).toMatchObject({ actor: "system:seed", detail: { version: 1 } });
+  });
+
+  it("changes status without a new version when only the status changed", async () => {
+    const entry = exampleAuthorities().find((e) => e.cad.authorityId === "urn:car:globex.example:data-governance")!;
+    expect(await seed.importAuthority(seedContext, { ...entry, status: { registration: "active", operation: "available" } })).toBe("updated");
+    const row = await db.authority.findUniqueOrThrow({ where: { authorityId: entry.cad.authorityId } });
+    expect(row).toMatchObject({ operation: "available", statusReason: null, currentVersion: 1 });
+  });
+
+  it("refuses a CAD that does not match the contract, naming the fields", async () => {
+    const entry = exampleAuthorities()[0]!;
+    const broken = { ...entry, cad: { ...entry.cad, authorityId: "urn:car:acme.example:broken", scope: { description: "x" } } } as typeof entry;
+    const error = await seed.importAuthority(seedContext, broken).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RegistryError);
+    expect((error as RegistryError).toProblem()).toMatchObject({ status: 422, errors: [{ check: "schema", path: "/cad/scope/limitations" }] });
+    expect(await db.authority.count({ where: { authorityId: "urn:car:acme.example:broken" } })).toBe(0);
+  });
+
+  it(`refuses a CAD over ${MAX_CAD_BYTES / 1024} KB (N8)`, async () => {
+    const entry = exampleAuthorities()[0]!;
+    const big = { ...entry, cad: { ...entry.cad, authorityId: "urn:car:acme.example:big", description: "x".repeat(4000), documentation: Array.from({ length: 140 }, (_, i) => `https://docs.acme.example/${"p".repeat(1900)}/${i}`) } };
+    await expect(seed.importAuthority(seedContext, big)).rejects.toThrow(/does not match the contract/);
+  });
+});

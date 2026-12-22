@@ -1,0 +1,96 @@
+{
+  "cad": {
+    "authorityId": "urn:car:globex.example:data-governance",
+    "name": "Data Governance Authority",
+    "description": "Data ownership, classification and retention rules for Globex data products.",
+    "domains": [
+      {
+        "id": "data",
+        "name": "Data",
+        "description": "Data governance, ownership and quality"
+      }
+    ],
+    "scope": {
+      "description": "Ownership, classification and retention of Globex data products.",
+      "limitations": [
+        "Does not cover data held by suppliers."
+      ],
+      "boundaries": [
+        "Globex Europe",
+        "Globex Americas"
+      ]
+    },
+    "semanticModel": {
+      "protocol": "CRP",
+      "crpVersions": [
+        "0.1"
+      ],
+      "entryRef": "crp://globex.example/data-governance",
+      "endpointIds": [
+        "shared"
+      ],
+      "definitionCategories": [
+        "resource-type"
+      ],
+      "index": [
+        {
+          "id": "globex.data-product",
+          "kind": "resource-type",
+          "name": "Data product",
+          "version": "1",
+          "lifecycle": "approved"
+        },
+        {
+          "id": "globex.retention",
+          "kind": "resource-type",
+          "name": "Retention rule",
+          "version": "1",
+          "lifecycle": "approved"
+        }
+      ]
+    },
+    "mcpEndpoints": [
+      {
+        "id": "shared",
+        "uri": "https://context.globex.example/mcp",
+        "transport": "streamable-http",
+        "mcpVersions": [
+          "2026-07-28",
+          "2025-11-25"
+        ],
+        "crpVersions": [
+          "0.1"
+        ],
+        "authentication": {
+          "type": "oauth2",
+          "scopes": [
+            "context.read"
+          ]
+        },
+        "name": "Globex context gateway",
+        "selector": {
+          "type": "header",
+          "name": "X-Context-Authority",
+          "value": "data-governance"
+        }
+      }
+    ],
+    "protocolSupport": {
+      "mcp": [
+        "2026-07-28",
+        "2025-11-25"
+      ],
+      "crp": [
+        "0.1"
+      ]
+    },
+    "publisher": {
+      "name": "Globex Data Office"
+    }
+  },
+  "status": {
+    "registration": "active",
+    "operation": "unavailable",
+    "reason": "Planned maintenance of the context gateway."
+  }
+}
