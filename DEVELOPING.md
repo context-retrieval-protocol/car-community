@@ -62,6 +62,8 @@ server/
   src/mcp/             base tool, the MCP server and router, and the four tools in src/mcp/tools
   src/jobs/            job registry and scheduled jobs
   src/health/          /healthz and /readyz
+  src/smoke/           the smoke test of a deployed registry (src/scripts/smoke-test.ts runs it)
+  src/scripts/         migrate, seed-examples and smoke-test, built into the image
   tests/unit, tests/integration, tests/support
 portal/      the web portal (React, Vite, Tailwind, shadcn/ui); see "The portal" below
   src/components/ui/        shadcn/ui parts, fitted to the Components board (spacing, colours, focus outline)
@@ -75,6 +77,7 @@ portal/      the web portal (React, Vite, Tailwind, shadcn/ui); see "The portal"
   tests/                    component, page and helper tests (Vitest, Testing Library, jsdom)
   e2e/                      the Playwright read journey
 docker/      Dockerfile and the local Compose stack
+.github/     CI: on every merge to main, lint, typecheck, tests, build, then the image is published to ghcr.io
 ```
 
 ## How a request is handled

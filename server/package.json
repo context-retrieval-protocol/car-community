@@ -19,9 +19,12 @@
     "contract:generate": "openapi-typescript ../contracts/car-openapi.yaml -o src/generated/contract.ts",
     "generate": "npm run db:generate && npm run contract:generate",
     "seed:examples": "node dist/scripts/seed-examples.js",
-    "seed:examples:dev": "tsx src/scripts/seed-examples.ts"
+    "seed:examples:dev": "tsx src/scripts/seed-examples.ts",
+    "smoke": "node dist/scripts/smoke-test.js",
+    "smoke:dev": "tsx src/scripts/smoke-test.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/node": "^2.1.3",
     "@modelcontextprotocol/server": "^2.6.0",
     "@opentelemetry/api": "^1.9.1",
@@ -46,7 +49,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.6.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
     "@types/node": "^24.0.0",
