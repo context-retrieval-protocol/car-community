@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import cors from "cors";
-import express, { type Express } from "express";
+import express, { type Express, type RequestHandler } from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import type { Container } from "./container.js";
@@ -15,8 +15,6 @@ import { logger } from "./lib/logger.js";
 /** Largest body accepted. A CAD may be at most 256 KB (N8); the draft envelope around it needs a little more. */
 const BODY_LIMIT = "300kb";
 
-/** Paths of the registry's interfaces: REST and MCP. */
-const API_PATHS = ["/v1", "/mcp"];
 
 /** Builds the HTTP application: operational endpoints, the /v1 API and the portal, in that order. */
 export function createApp(container: Container): Express {
@@ -40,12 +38,16 @@ export function createApp(container: Container): Express {
       },
     }),
   );
-  // Who is calling, then whether they are over their limit (N8), for every API request.
-  app.use(API_PATHS, authenticate(container.authenticator), rateLimit(container.rateLimiter));
+  // Who is calling, then whether they are over their limit (N8), for every request to REST or MCP.
+  const isApi = (req: express.Request) =>
+    req.path.startsWith("/v1/") || req.path === "/v1" || req.path === "/mcp" || (config.MCP_HOST !== undefined && req.hostname === config.MCP_HOST);
+  const forApi = (handler: RequestHandler): RequestHandler => (req, res, next) => (isApi(req) ? handler(req, res, next) : next());
+  app.use(forApi(authenticate(container.authenticator)), forApi(rateLimit(container.rateLimiter)));
   app.use(express.json({ limit: BODY_LIMIT, type: ["application/json", "application/*+json"] }));
 
   app.use(healthRouter(container.health));
   for (const router of container.v1Routers) app.use(router.router);
+  app.use(container.mcpRouter);
   app.use("/v1", notFoundHandler());
 
   const portal = resolve(config.PORTAL_DIST);

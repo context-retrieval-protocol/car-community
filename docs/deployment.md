@@ -37,9 +37,13 @@ UPDATE settings SET anonymous_discovery = true WHERE id = 1;
 
 Running instances pick the change up within five seconds.
 
+## MCP endpoint
+
+Agents connect to `/mcp` over Streamable HTTP. With `MCP_HOST` set, the same endpoint also answers at the root of that hostname, so agents can be given `https://mcp.example.org/`. The server speaks MCP 2026-07-28 and, for older clients, 2025-11-25 without sessions. It keeps no state between requests, so it scales with the service. It follows the same access rule as REST discovery: readers, or anyone while anonymous discovery is on.
+
 ## Rate limits
 
-Each caller may make 60 requests a minute without sign-in and 600 signed in, counted across all instances in the `rate_limits` table. Callers without sign-in are told apart by address, so set `TRUST_PROXY` to the number of proxies in front of the registry. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a caller over the limit gets 429 with `Retry-After`.
+REST and MCP requests count together. Each caller may make 60 requests a minute without sign-in and 600 signed in, counted across all instances in the `rate_limits` table. Callers without sign-in are told apart by address, so set `TRUST_PROXY` to the number of proxies in front of the registry. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a caller over the limit gets 429 with `Retry-After`.
 
 ## Running
 

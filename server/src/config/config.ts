@@ -18,6 +18,8 @@ const ConfigSchema = z.object({
   REGISTRY_ID: z.string().min(1).default("localhost"),
   /** Express "trust proxy": how many proxies sit in front, so the caller address used for rate limits is right. */
   TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
+  /** Hostname that serves MCP at its root as well as at /mcp, for example mcp.contextauthorityregistry.com. */
+  MCP_HOST: z.string().min(1).optional(),
   CORS_ORIGINS: z
     .string()
     .default("")

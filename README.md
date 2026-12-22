@@ -2,7 +2,7 @@
 
 An open-source, community-maintained implementation of the [Context Authority Registry (CAR) specification](https://github.com/context-retrieval-protocol/car-specification), licensed under the [Apache License 2.0](LICENSE).
 
-> **Status:** Implementation has started. Discovery is served over REST (`/v1/authorities`, `/v1/domains`); registration, the MCP server and the portal are being built. It does not claim conformance to CAR; conformance will be claimed only after the implementation has been tested against a released version of the specification.
+> **Status:** Implementation has started. Discovery is served over REST (`/v1/authorities`, `/v1/domains`) and to agents over MCP (`/mcp`: `ca_discover`, `ca_describe`, `ca_endpoints`, `ca_list_domains`); registration and the portal are being built. It does not claim conformance to CAR; conformance will be claimed only after the implementation has been tested against a released version of the specification.
 
 ## Goals
 

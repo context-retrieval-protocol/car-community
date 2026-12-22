@@ -38,8 +38,8 @@ class HeaderAuthenticator implements Authenticator {
   }
 }
 
-export function testContainer(db: PrismaClient, options: { inMemoryRateLimits?: boolean } = {}): Container {
-  return createContainer(loadConfig({ ...process.env, PUBLIC_URL: "https://registry.test" }), {
+export function testContainer(db: PrismaClient, options: { inMemoryRateLimits?: boolean; env?: Record<string, string> } = {}): Container {
+  return createContainer(loadConfig({ ...process.env, PUBLIC_URL: "https://registry.test", ...options.env }), {
     db,
     authenticator: new HeaderAuthenticator(),
     inMemoryRateLimits: options.inMemoryRateLimits ?? true,

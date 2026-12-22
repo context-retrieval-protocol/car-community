@@ -46,7 +46,7 @@ server/
   src/v1/<area>/       one folder per API area: <area>.router.ts and <area>.controller.ts
   src/services/        base service and one folder per area: all rules live here
   src/repositories/    base repository and one repository per table: all queries live here
-  src/mcp/             base tool and the four MCP tools
+  src/mcp/             base tool, the MCP server and router, and the four tools in src/mcp/tools
   src/jobs/            job registry and scheduled jobs
   src/health/          /healthz and /readyz
   tests/unit, tests/integration, tests/support
@@ -75,7 +75,7 @@ Who may see an authority (F17) is decided in one place, `src/services/visibility
 
 The caller is set by an `Authenticator` (`src/lib/auth/authenticator.ts`), then rate limits apply to every `/v1` and `/mcp` request. Integration tests sign in with a test-only authenticator that reads the `x-test-caller` header.
 
-MCP tools extend `BaseTool`, which checks input and output against `contracts/car-mcp-tools.json` and calls the same services as REST.
+MCP tools extend `BaseTool`, which checks input and output against `contracts/car-mcp-tools.json` and calls the same services as REST. `RegistryMcpServer` (`src/mcp/`) serves them with the official MCP TypeScript SDK v2 (`@modelcontextprotocol/server`): a fresh low-level server per request, `tools/list` answered from the contract in its order, and `tools/call` routed to the tools. It speaks MCP 2026-07-28 and 2025-11-25 (`MCP_PROTOCOL_VERSIONS`). The request's context reaches the tools through the SDK's pass-through authentication slot. Tool errors carry `authority_not_found`, `discovery_failed` or the problem code.
 
 Scheduled and queued work is declared with `defineJob` and registered in the `JobRegistry` in `src/container.ts`.
 
