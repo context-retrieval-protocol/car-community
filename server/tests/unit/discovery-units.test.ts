@@ -1,0 +1,113 @@
+import { describe, expect, it, vi } from "vitest";
+import { changedFields } from "../../src/lib/cad-diff.js";
+import { Caller } from "../../src/lib/caller.js";
+import { Cursor } from "../../src/lib/cursor.js";
+import type { AuthorityRow } from "../../src/repositories/authority.repository.js";
+import type { SettingsRepository, SettingsRow } from "../../src/repositories/settings.repository.js";
+import { CadPresenter } from "../../src/services/authorities/cad-presenter.js";
+import type { ServiceDependencies } from "../../src/services/base.service.js";
+import { SettingsService } from "../../src/services/settings/settings.service.js";
+import { Visibility, type VisibleThing } from "../../src/services/visibility.js";
+import { signedIn } from "../support/fixtures.js";
+
+describe("changedFields", () => {
+  it("names the top-level fields that differ, including added and removed ones", () => {
+    expect(changedFields({ name: "a", scope: { limitations: [] }, extra: 1 }, { name: "a", scope: { limitations: ["x"] }, documentation: [] })).toEqual([
+      "documentation",
+      "extra",
+      "scope",
+    ]);
+    expect(changedFields({ a: [1, 2] }, { a: [1, 2] })).toEqual([]);
+  });
+});
+
+describe("Cursor.queryKey", () => {
+  it("does not depend on the order of keys", () => {
+    expect(Cursor.queryKey({ a: 1, b: { c: 2, d: 3 } })).toBe(Cursor.queryKey({ b: { d: 3, c: 2 }, a: 1 }));
+  });
+
+  it("differs when the query differs", () => {
+    expect(Cursor.queryKey({ domain: "a" })).not.toBe(Cursor.queryKey({ domain: "b" }));
+  });
+});
+
+describe("Visibility.canSee (F17)", () => {
+  const thing = (level: VisibleThing["visibilityLevel"], groups: string[] = []): VisibleThing => ({ namespace: "acme.example", visibilityLevel: level, visibilityGroups: groups });
+  const see = (caller: Caller, t: VisibleThing) => Visibility.canSee(Visibility.scopeOf(caller), t);
+
+  it.each([
+    ["anonymous", Caller.anonymous(), [true, false, false]],
+    ["a signed-in reader", signedIn("reader"), [true, true, false]],
+    ["a member of the group", signedIn("reader", { groups: ["architects"] }), [true, true, true]],
+    ["a publisher of the namespace", signedIn("publisher", { namespaces: ["acme.example"] }), [true, true, true]],
+    ["a publisher of another namespace", signedIn("publisher", { namespaces: ["other.example"] }), [true, true, false]],
+    ["a reviewer", signedIn("reviewer"), [true, true, true]],
+  ] as const)("%s sees public, signed-in, group-only as %j", (_who, caller, expected) => {
+    expect([see(caller, thing("public")), see(caller, thing("signed_in")), see(caller, thing("groups", ["architects"]))]).toEqual(expected);
+  });
+
+  it("shows the visibility setting only to publishers of the namespace and reviewers up", () => {
+    expect(Visibility.seesSettings(Visibility.scopeOf(signedIn("reader")), thing("public"))).toBe(false);
+    expect(Visibility.seesSettings(Visibility.scopeOf(signedIn("publisher", { namespaces: ["acme.example"] })), thing("public"))).toBe(true);
+    expect(Visibility.seesSettings(Visibility.scopeOf(signedIn("administrator")), thing("public"))).toBe(true);
+  });
+});
+
+describe("SettingsService", () => {
+  const row: SettingsRow = { name: "R", operator: "O", contact: "C", reviewRequired: true, anonymousDiscovery: true, endpointChecks: true, updatedAt: new Date() };
+
+  it("reads the settings again only after five seconds", async () => {
+    const get = vi.fn(async () => row);
+    let now = 0;
+    const service = new SettingsService({} as ServiceDependencies, { get } as unknown as SettingsRepository, () => now);
+    expect(await service.anonymousDiscoveryAllowed()).toBe(true);
+    now = 4_999;
+    await service.current();
+    expect(get).toHaveBeenCalledTimes(1);
+    now = 5_000;
+    await service.current();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("CadPresenter", () => {
+  const presenter = new CadPresenter("https://registry.test/");
+  const row = (over: Partial<AuthorityRow> = {}): AuthorityRow => ({
+    ref: "r",
+    authorityId: "urn:car:acme.example:a",
+    namespace: "acme.example",
+    registration: "active",
+    operation: "available",
+    statusReason: null,
+    replacedBy: null,
+    plannedWithdrawal: null,
+    visibilityLevel: "public",
+    visibilityGroups: [],
+    currentVersion: 1,
+    version: 1,
+    cad: { name: "A", version: "999", status: "forged", mcpEndpoints: [{ id: "e" }] },
+    originType: "direct",
+    originRegistry: "registry.test",
+    originRetrievedAt: null,
+    updatedAt: new Date("2026-12-21T00:00:00.000Z"),
+    matchedOn: [],
+    ...over,
+  });
+
+  it("writes the registry's fields over anything the stored CAD carries", () => {
+    const cad = presenter.cad(row(), [], Visibility.scopeOf(Caller.anonymous()));
+    expect(cad).toMatchObject({ version: "1", status: { registration: "active", operation: "available" }, lastUpdated: "2026-12-21T00:00:00.000Z" });
+  });
+
+  it("removes the endpoints of a withdrawn authority", () => {
+    const withdrawn = row({ registration: "withdrawn" });
+    expect(presenter.cad(withdrawn, [], Visibility.scopeOf(Caller.anonymous())).mcpEndpoints).toEqual([]);
+    expect(presenter.endpointList(withdrawn, []).endpoints).toEqual([]);
+  });
+
+  it("gives the planned withdrawal as a date and links the CAD", () => {
+    const status = presenter.summary(row({ plannedWithdrawal: new Date("2027-03-01T00:00:00.000Z"), cad: { name: "A", domains: [], scope: {}, semanticModel: {} } }), []).status;
+    expect(status.plannedWithdrawal).toBe("2027-03-01");
+    expect(presenter.cadRef("urn:car:acme.example:a")).toBe("https://registry.test/v1/authorities/urn%3Acar%3Aacme.example%3Aa");
+  });
+});

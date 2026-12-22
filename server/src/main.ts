@@ -30,7 +30,7 @@ async function main(): Promise<void> {
     log.info({ signal }, "Shutting down");
     server.close();
     await runner?.stop();
-    await container.db.$disconnect();
+    await container.close();
     process.exit(0);
   };
   process.once("SIGTERM", () => void shutdown("SIGTERM"));

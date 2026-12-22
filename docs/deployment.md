@@ -23,6 +23,24 @@ Migrations grant `car_app` the rights the service needs: it may read and change 
 
 2. Start or replace the service containers with `DATABASE_URL` set (see [configuration.md](configuration.md)).
 
+## Example content
+
+`node dist/scripts/seed-examples.js` imports the example domains and authorities in `examples/` (under `.example` names, which can never be real). Use it for a demonstration or test registry, not a production one. Running it again changes only what differs.
+
+## Anonymous discovery
+
+Discovery needs sign-in unless anonymous discovery is on. It is off by default. Until the Settings page and API are built, an operator turns it on in the database:
+
+```sql
+UPDATE settings SET anonymous_discovery = true WHERE id = 1;
+```
+
+Running instances pick the change up within five seconds.
+
+## Rate limits
+
+Each caller may make 60 requests a minute without sign-in and 600 signed in, counted across all instances in the `rate_limits` table. Callers without sign-in are told apart by address, so set `TRUST_PROXY` to the number of proxies in front of the registry. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a caller over the limit gets 429 with `Retry-After`.
+
 ## Running
 
 | Command | Runs |
@@ -30,6 +48,7 @@ Migrations grant `car_app` the rights the service needs: it may read and change 
 | default (`node --import ./dist/telemetry.js dist/main.js`) | The service: portal, REST API and, unless `RUN_JOBS_IN_PROCESS=false`, the job worker |
 | `node dist/worker.js` | The job worker alone |
 | `node dist/scripts/migrate.js` | Database migrations |
+| `node dist/scripts/seed-examples.js` | Imports the example content |
 
 ## Health
 

@@ -1,0 +1,27 @@
+[
+  {
+    "id": "architecture",
+    "name": "Architecture",
+    "description": "Architecture decisions, principles and standards"
+  },
+  {
+    "id": "security",
+    "name": "Security",
+    "description": "Security policies and controls"
+  },
+  {
+    "id": "data",
+    "name": "Data",
+    "description": "Data governance, ownership and quality"
+  },
+  {
+    "id": "payments",
+    "name": "Payments",
+    "description": "Payment processing and its rules"
+  },
+  {
+    "id": "operations",
+    "name": "Operations",
+    "description": "Running services in production"
+  }
+]

@@ -51,8 +51,11 @@ class EchoRouter extends BaseRouter {
 }
 
 function appWith(anonymousAllowed: boolean) {
-  const container = createContainer(loadConfig({ DATABASE_URL: "postgresql://nobody@127.0.0.1:1/none", PORTAL_DIST: "./none" }));
-  container.v1Routers.push(new EchoRouter({ anonymousDiscoveryAllowed: async () => anonymousAllowed }));
+  const container = createContainer(loadConfig({ DATABASE_URL: "postgresql://nobody@127.0.0.1:1/none", PORTAL_DIST: "./none" }), {
+    inMemoryRateLimits: true,
+  });
+  // Only the test router: the real ones need a database.
+  container.v1Routers = [new EchoRouter({ anonymousDiscoveryAllowed: async () => anonymousAllowed })];
   return createApp(container);
 }
 

@@ -1,7 +1,9 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { DbClient } from "../lib/db.js";
+import { NotFoundError } from "../lib/errors.js";
 import type { RequestContext } from "../lib/request-context.js";
 import type { AuditEntry, AuditWriter } from "./audit/audit-writer.js";
+import { Visibility, type VisibilityScope, type VisibleThing } from "./visibility.js";
 
 export interface ServiceDependencies {
   db: PrismaClient;
@@ -19,6 +21,17 @@ export abstract class BaseService {
   protected constructor(deps: ServiceDependencies) {
     this.db = deps.db;
     this.audit = deps.audit;
+  }
+
+  /** What the caller may see (F17). Every read of authorities goes through this or visibleOrNotFound. */
+  protected scope(ctx: RequestContext): VisibilityScope {
+    return Visibility.scopeOf(ctx.caller);
+  }
+
+  /** Returns the thing when the caller may see it; otherwise answers "not found", as if it did not exist. */
+  protected visibleOrNotFound<T extends VisibleThing>(ctx: RequestContext, thing: T | undefined, what = "No authority has this identifier."): T {
+    if (!thing || !Visibility.canSee(this.scope(ctx), thing)) throw new NotFoundError(what);
+    return thing;
   }
 
   /**

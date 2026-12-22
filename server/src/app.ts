@@ -6,12 +6,17 @@ import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import type { Container } from "./container.js";
 import { healthRouter } from "./health/health.router.js";
+import { authenticate } from "./lib/auth/authenticator.js";
 import { requestContext } from "./lib/http/context.js";
+import { rateLimit } from "./lib/http/rate-limit.js";
 import { notFoundHandler, problemHandler } from "./lib/http/problem-handler.js";
 import { logger } from "./lib/logger.js";
 
 /** Largest body accepted. A CAD may be at most 256 KB (N8); the draft envelope around it needs a little more. */
 const BODY_LIMIT = "300kb";
+
+/** Paths of the registry's interfaces: REST and MCP. */
+const API_PATHS = ["/v1", "/mcp"];
 
 /** Builds the HTTP application: operational endpoints, the /v1 API and the portal, in that order. */
 export function createApp(container: Container): Express {
@@ -35,6 +40,8 @@ export function createApp(container: Container): Express {
       },
     }),
   );
+  // Who is calling, then whether they are over their limit (N8), for every API request.
+  app.use(API_PATHS, authenticate(container.authenticator), rateLimit(container.rateLimiter));
   app.use(express.json({ limit: BODY_LIMIT, type: ["application/json", "application/*+json"] }));
 
   app.use(healthRouter(container.health));

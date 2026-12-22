@@ -31,6 +31,11 @@ export class Caller {
     return new Caller(undefined, new Set(), []);
   }
 
+  /** Work the registry does itself, such as the seed import, recorded in the audit log as system:<name>. */
+  static system(name: string): Caller {
+    return new Caller({ subject: `system:${name}`, groups: [] }, new Set(["administrator"]), []);
+  }
+
   static signedIn(identity: CallerIdentity, roles: Iterable<Role>, publisherNamespaces: Iterable<string> = []): Caller {
     return new Caller(identity, new Set(roles), [...new Set(publisherNamespaces)]);
   }

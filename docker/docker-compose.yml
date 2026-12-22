@@ -1,4 +1,4 @@
-# Local stack: PostgreSQL, Keycloak (sign-in for local development), migrations and the registry.
+# Local stack: PostgreSQL, Keycloak (sign-in for local development), migrations, the example content and the registry.
 #   docker compose -f docker/docker-compose.yml up --build
 # Registry: http://localhost:8480   PostgreSQL: localhost:55432   Keycloak: http://localhost:8180
 name: car-community
@@ -45,6 +45,16 @@ services:
       postgres:
         condition: service_healthy
 
+  seed:
+    image: car-community:local
+    command: ["node", "dist/scripts/seed-examples.js"]
+    environment:
+      DATABASE_URL: postgresql://car_service:car_service@postgres:5432/car
+      REGISTRY_ID: localhost
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   registry:
     image: car-community:local
     environment:
@@ -54,7 +64,7 @@ services:
     ports:
       - "8480:8480"
     depends_on:
-      migrate:
+      seed:
         condition: service_completed_successfully
 
 volumes:

@@ -24,6 +24,7 @@ Third-party components included in or required by this implementation, with thei
 | pino | 10.4.0 | MIT | https://github.com/pinojs/pino |
 | pino-http | 11.0.0 | MIT | https://github.com/pinojs/pino-http |
 | prisma (migrations) | 7.10.1 | Apache-2.0 | https://github.com/prisma/prisma |
+| rate-limiter-flexible | 11.9.0 | ISC | https://github.com/animir/node-rate-limiter-flexible |
 | react | 19.3.1 | MIT | https://github.com/facebook/react |
 | react-dom | 19.3.1 | MIT | https://github.com/facebook/react |
 | yaml | 2.9.1 | ISC | https://github.com/eemeli/yaml |
@@ -40,6 +41,7 @@ Third-party components included in or required by this implementation, with thei
 | @types/* (cors, express, node, pg, react, react-dom, supertest) | various | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | @vitejs/plugin-react | 6.3.1 | MIT | https://github.com/vitejs/vite-plugin-react |
 | globals | 17.15.1 | MIT | https://github.com/sindresorhus/globals |
+| openapi-typescript | 7.13.0 | MIT | https://github.com/openapi-ts/openapi-typescript |
 | supertest | 7.3.2 | MIT | https://github.com/ladjs/supertest |
 | tsx | 4.23.16 | MIT | https://github.com/privatenumber/tsx |
 | typescript | 6.0.3 | Apache-2.0 | https://github.com/microsoft/TypeScript |

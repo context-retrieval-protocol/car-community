@@ -1,0 +1,78 @@
+{
+  "cad": {
+    "authorityId": "urn:car:acme.example:security",
+    "name": "Security Policy Authority",
+    "description": "Security policies for Acme services. Kept while teams move to the platform security authority.",
+    "domains": [
+      {
+        "id": "security",
+        "name": "Security",
+        "description": "Security policies and controls"
+      },
+      {
+        "id": "architecture",
+        "name": "Architecture",
+        "description": "Architecture decisions, principles and standards"
+      }
+    ],
+    "scope": {
+      "description": "Security policies for services built before 2026.",
+      "limitations": []
+    },
+    "semanticModel": {
+      "protocol": "CRP",
+      "crpVersions": [
+        "0.1"
+      ],
+      "entryRef": "crp://acme.example/security",
+      "endpointIds": [
+        "primary"
+      ],
+      "definitionCategories": [
+        "resource-type"
+      ],
+      "index": [
+        {
+          "id": "acme.security-policy",
+          "kind": "resource-type",
+          "name": "Security policy",
+          "version": "1",
+          "lifecycle": "approved"
+        }
+      ]
+    },
+    "mcpEndpoints": [
+      {
+        "id": "primary",
+        "uri": "https://context.acme.example/security/mcp",
+        "transport": "streamable-http",
+        "mcpVersions": [
+          "2025-11-25"
+        ],
+        "crpVersions": [
+          "0.1"
+        ],
+        "authentication": {
+          "type": "oauth2",
+          "scopes": [
+            "context.read"
+          ]
+        }
+      }
+    ],
+    "protocolSupport": {
+      "mcp": [
+        "2025-11-25"
+      ],
+      "crp": [
+        "0.1"
+      ]
+    }
+  },
+  "status": {
+    "registration": "deprecated",
+    "operation": "available",
+    "reason": "Replaced by the platform security authority.",
+    "replacedBy": "urn:car:acme.example:platform-security"
+  }
+}

@@ -111,6 +111,7 @@ model Authority {
 
   @@index([namespace])
   @@index([registration, operation])
+  @@index([updatedAt(sort: Desc), authorityId], map: "authorities_updated_order")
   @@map("authorities")
 }
 
@@ -127,6 +128,8 @@ model AuthorityVersion {
   authority Authority @relation(fields: [authorityRef], references: [id])
 
   @@unique([authorityRef, version])
+  /// Text search uses the expression index authority_versions_search (see the discovery migration).
+  @@index([cad(ops: JsonbPathOps)], type: Gin, map: "authority_versions_cad")
   @@map("authority_versions")
 }
 
@@ -255,4 +258,13 @@ model Settings {
   updatedBy          String?  @map("updated_by")
 
   @@map("settings")
+}
+
+/// Request counts per caller for the rate limits (N8), shared by every instance. Written by rate-limiter-flexible.
+model RateLimit {
+  key    String  @id @db.VarChar(255)
+  points Int     @default(0)
+  expire BigInt?
+
+  @@map("rate_limits")
 }
