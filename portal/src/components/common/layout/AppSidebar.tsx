@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
@@ -11,8 +12,9 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { isCurrent, type MenuSection } from "@/app/menu";
+import { SessionPanel } from "./SessionPanel";
 
-/** The main navigation: a column beside the page, a sheet from the menu button on phones. */
+/** The main navigation: a column beside the page, a sheet from the menu button on phones. Who is signed in sits at its foot. */
 export function AppSidebar({ title, sections }: { title: string; sections: MenuSection[] }) {
   const { pathname } = useLocation();
   const { setOpenMobile } = useSidebar();
@@ -49,6 +51,9 @@ export function AppSidebar({ title, sections }: { title: string; sections: MenuS
         ))}
         </nav>
       </SidebarContent>
+      <SidebarFooter className="px-3 pt-0 pb-5">
+        <SessionPanel />
+      </SidebarFooter>
     </Sidebar>
   );
 }

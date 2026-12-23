@@ -1,36 +1,72 @@
-/** A stand-in for the registry's REST API: answers by path, and records every request the portal made. */
+/** A stand-in for the registry's REST API and sign-in: answers by method and path, and records every request the portal made. */
+
+import type { Role } from "@/lib/roles";
 
 export interface Answer {
   status?: number;
+  body?: unknown;
+}
+
+export interface RecordedCall {
+  method: string;
+  url: URL;
   body: unknown;
 }
 
-type Handler = (url: URL) => Answer | undefined;
+type Handler = (url: URL, body: unknown) => Answer | undefined;
 
 export class FakeRegistry {
   readonly requests: URL[] = [];
-  private readonly handlers: { pattern: RegExp; handler: Handler }[] = [];
+  readonly calls: RecordedCall[] = [];
+  private readonly handlers: { method: string; pattern: RegExp; handler: Handler }[] = [];
+
+  /** Starts as a registry without an identity provider: everyone reads anonymously. */
+  constructor() {
+    this.on(/^\/auth\/session$/, { body: { signInAvailable: false, signedIn: false } });
+  }
 
   /** Answers GETs whose path matches; a later answer for the same path wins. */
   on(pattern: RegExp, answer: Answer | Handler): this {
-    this.handlers.unshift({ pattern, handler: typeof answer === "function" ? answer : () => answer });
+    return this.onMethod("GET", pattern, answer);
+  }
+
+  onMethod(method: string, pattern: RegExp, answer: Answer | Handler): this {
+    this.handlers.unshift({ method, pattern, handler: typeof answer === "function" ? answer : () => answer });
     return this;
+  }
+
+  /** The person the portal sees as signed in; with no role, an anonymous visitor of a registry with sign-in. */
+  signedInAs(role: Role | undefined, person: { name?: string; namespaces?: string[] } = {}): this {
+    const body = role
+      ? { signInAvailable: true, signedIn: true, name: person.name ?? "Priya Raman", role, namespaces: person.namespaces ?? [] }
+      : { signInAvailable: true, signedIn: false };
+    return this.on(/^\/auth\/session$/, { body });
   }
 
   requestsTo(pattern: RegExp): URL[] {
     return this.requests.filter((url) => pattern.test(url.pathname));
   }
 
-  readonly fetch = async (input: RequestInfo | URL): Promise<Response> => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
+  callsTo(method: string, pattern: RegExp): RecordedCall[] {
+    return this.calls.filter((call) => call.method === method && pattern.test(call.url.pathname));
+  }
+
+  readonly fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const request = input instanceof Request ? input : undefined;
+    const url = new URL(request ? request.url : String(input));
+    const method = (request?.method ?? init?.method ?? "GET").toUpperCase();
+    const text = request ? await request.text() : typeof init?.body === "string" ? init.body : "";
+    const body = text ? (JSON.parse(text) as unknown) : undefined;
     this.requests.push(url);
-    for (const { pattern, handler } of this.handlers) {
-      if (!pattern.test(url.pathname)) continue;
-      const answer = handler(url);
+    this.calls.push({ method, url, body });
+    for (const handler of this.handlers) {
+      if (handler.method !== method || !handler.pattern.test(url.pathname)) continue;
+      const answer = handler.handler(url, body);
       if (!answer) continue;
       const status = answer.status ?? 200;
+      if (status === 204) return new Response(null, { status });
       const type = status >= 400 ? "application/problem+json" : "application/json";
-      return new Response(JSON.stringify(answer.body), { status, headers: { "content-type": type } });
+      return new Response(JSON.stringify(answer.body ?? {}), { status, headers: { "content-type": type } });
     }
     return new Response(JSON.stringify({ type: "about:blank", title: "Not found", status: 404 }), { status: 404, headers: { "content-type": "application/problem+json" } });
   };

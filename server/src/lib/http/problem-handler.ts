@@ -18,17 +18,26 @@ function toRegistryError(error: unknown): RegistryError | undefined {
   return undefined;
 }
 
-/** Sends every failure as application/problem+json (RFC 9457). Unexpected errors are logged and never described. */
-export function problemHandler(): ErrorRequestHandler {
+/**
+ * Sends every failure as application/problem+json (RFC 9457). Unexpected errors are logged and never described. With
+ * sign-in on, a 401 also points to the protected resource metadata (RFC 9728), where MCP clients find the provider.
+ */
+export function problemHandler(options: { resourceMetadataUrl?: string } = {}): ErrorRequestHandler {
   return (error, req, res, _next) => {
     let known = toRegistryError(error);
     if (!known) {
       req.context?.log.error({ err: error }, "Unhandled error");
       known = new InternalError();
     }
+    const headers = { ...known.headers };
+    const challenge = headers["WWW-Authenticate"];
+    if (challenge && options.resourceMetadataUrl) {
+      const pointer = `resource_metadata="${options.resourceMetadataUrl}"`;
+      headers["WWW-Authenticate"] = challenge === "Bearer" ? `Bearer ${pointer}` : `${challenge}, ${pointer}`;
+    }
     res
       .status(known.status)
-      .set(known.headers)
+      .set(headers)
       .type("application/problem+json")
       .send(JSON.stringify(known.toProblem()));
   };

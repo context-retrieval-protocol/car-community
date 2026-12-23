@@ -2,10 +2,16 @@ import pg from "pg";
 import type { Router } from "express";
 import type { Config } from "./config/config.js";
 import type { PrismaClient } from "./generated/prisma/client.js";
+import { AuthController } from "./auth/auth.controller.js";
+import { authRouter } from "./auth/auth.router.js";
 import { HealthController } from "./health/health.controller.js";
 import { HealthService, type HealthProbe } from "./health/health.service.js";
 import { JobRegistry } from "./jobs/job-registry.js";
 import { AnonymousAuthenticator, type Authenticator } from "./lib/auth/authenticator.js";
+import { JwtTokenVerifier } from "./lib/auth/bearer-token-verifier.js";
+import { OidcAuthenticator } from "./lib/auth/oidc-authenticator.js";
+import { OidcProvider } from "./lib/auth/oidc-provider.js";
+import { SessionCookie } from "./lib/auth/session-cookie.js";
 import { Contracts } from "./lib/contracts.js";
 import { createDb } from "./lib/db.js";
 import type { BaseRouter, RouterDependencies } from "./lib/http/base-router.js";
@@ -21,7 +27,10 @@ import { AuthorityRepository, AuthorityWriter } from "./repositories/authority.r
 import { DomainRepository } from "./repositories/domain.repository.js";
 import { NamespaceRepository } from "./repositories/namespace.repository.js";
 import { RateLimitRepository } from "./repositories/rate-limit.repository.js";
+import { RoleAssignmentRepository } from "./repositories/role-assignment.repository.js";
+import { SessionRepository } from "./repositories/session.repository.js";
 import { SettingsRepository } from "./repositories/settings.repository.js";
+import { AccessService } from "./services/access/access.service.js";
 import { AuditWriter } from "./services/audit/audit-writer.js";
 import { AuthorityService } from "./services/authorities/authority.service.js";
 import { CadPresenter } from "./services/authorities/cad-presenter.js";
@@ -31,6 +40,10 @@ import { rateLimitPruneJob } from "./services/rate-limit/rate-limit.jobs.js";
 import { RateLimiter } from "./services/rate-limit/rate-limiter.js";
 import { SeedImportService } from "./services/seed/seed-import.service.js";
 import { SettingsService } from "./services/settings/settings.service.js";
+import { sessionPruneJob } from "./services/sign-in/sign-in.jobs.js";
+import { SignInService } from "./services/sign-in/sign-in.service.js";
+import { RoleAssignmentsController } from "./v1/access/role-assignments.controller.js";
+import { RoleAssignmentsRouter } from "./v1/access/role-assignments.router.js";
 import { AuthoritiesController } from "./v1/authorities/authorities.controller.js";
 import { AuthoritiesRouter } from "./v1/authorities/authorities.router.js";
 import { DomainsController } from "./v1/domains/domains.controller.js";
@@ -49,6 +62,9 @@ export interface Container {
   rateLimiter: RateLimiter;
   health: HealthController;
   services: {
+    access: AccessService;
+    /** Present when an identity provider is configured. */
+    signIn: SignInService | undefined;
     authorities: AuthorityService;
     domains: DomainService;
     settings: SettingsService;
@@ -59,6 +75,10 @@ export interface Container {
   mcp: RegistryMcpServer;
   /** The MCP endpoint: /mcp, and / on the MCP host. */
   mcpRouter: Router;
+  /** The portal's sign-in (/auth) and, with sign-in on, the protected resource metadata. */
+  authRouter: Router;
+  /** Where 401 answers point MCP clients (RFC 9728), when sign-in is on. */
+  resourceMetadataUrl: string | undefined;
   /** Closes the database pools. */
   close(): Promise<void>;
 }
@@ -79,7 +99,11 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
   const authorityRepository = new AuthorityRepository(db);
   const settings = new SettingsService(deps, new SettingsRepository(db));
   const presenter = new CadPresenter(config.PUBLIC_URL);
+  const access = new AccessService(deps, new RoleAssignmentRepository(db), new NamespaceRepository(db));
+  const signInParts = signIn(config, db, access);
   const services = {
+    access,
+    signIn: signInParts?.service,
     authorities: new AuthorityService(deps, authorityRepository, presenter),
     domains: new DomainService(deps, new DomainRepository(db)),
     settings,
@@ -107,26 +131,56 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
   // MCP shares REST discovery's access rule: the contract's listAuthorities requirement.
   const discoveryAccess = contracts.operation("listAuthorities");
   const jobs = new JobRegistry().register(rateLimitPruneJob(new RateLimitRepository(db)));
+  if (signInParts) jobs.register(sessionPruneJob(signInParts.service));
 
   return {
     config,
     db,
     contracts,
     jobs,
-    authenticator: options.authenticator ?? new AnonymousAuthenticator(),
+    authenticator: options.authenticator ?? signInParts?.authenticator ?? new AnonymousAuthenticator(),
     rateLimiter: new RateLimiter(rateLimitPool),
     health: new HealthController(new HealthService(deps, options.probes ?? [])),
     services,
     v1Routers: [
       new AuthoritiesRouter(routerDeps, new AuthoritiesController(services.authorities)),
       new DomainsRouter(routerDeps, new DomainsController(services.domains)),
+      new RoleAssignmentsRouter(routerDeps, new RoleAssignmentsController(services.access)),
     ],
     mcp,
     mcpRouter: mcpRouter(mcp, discoveryAccess, settings, config.MCP_HOST),
+    authRouter: authRouter(new AuthController(signInParts?.service, signInParts?.cookie ?? new SessionCookie(config.PUBLIC_URL), signInParts?.resource)),
+    resourceMetadataUrl: signInParts ? new URL("/.well-known/oauth-protected-resource", config.PUBLIC_URL).href : undefined,
     async close() {
       await mcp.close();
       await rateLimitPool?.end();
       await db.$disconnect();
     },
   };
+}
+
+/**
+ * Sign-in, when the configuration names an identity provider (OIDC_ISSUER): portal sessions, bearer tokens for this
+ * registry's audience, and the authenticator that accepts both. Without one, every caller is anonymous.
+ */
+function signIn(config: Config, db: PrismaClient, roles: AccessService) {
+  if (!config.OIDC_ISSUER || !config.OIDC_CLIENT_ID) return undefined;
+  const provider = new OidcProvider({
+    issuer: config.OIDC_ISSUER,
+    clientId: config.OIDC_CLIENT_ID,
+    ...(config.OIDC_CLIENT_SECRET ? { clientSecret: config.OIDC_CLIENT_SECRET } : {}),
+  });
+  const audience = config.OIDC_AUDIENCE ?? config.PUBLIC_URL;
+  const cookie = new SessionCookie(config.PUBLIC_URL);
+  const service = new SignInService(provider, new SessionRepository(db), {
+    publicUrl: config.PUBLIC_URL,
+    scopes: config.OIDC_SCOPES,
+    groupsClaim: config.OIDC_GROUPS_CLAIM,
+    sessionTtlHours: config.SESSION_TTL_HOURS,
+  });
+  const tokens = new JwtTokenVerifier({ issuer: config.OIDC_ISSUER, audience, groupsClaim: config.OIDC_GROUPS_CLAIM }, () => provider.jwksUri());
+  // Changes made with the session cookie must come from the registry's own pages (and the development server's).
+  const origins = [new URL(config.PUBLIC_URL).origin, ...config.CORS_ORIGINS];
+  const authenticator = new OidcAuthenticator({ tokens, sessions: service, roles, cookie }, origins);
+  return { service, cookie, authenticator, resource: { resource: audience, issuer: config.OIDC_ISSUER } };
 }

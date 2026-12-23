@@ -36,12 +36,13 @@ export abstract class BaseService {
 
   /**
    * Runs work in a transaction and records the audit entry it returns in the same transaction. The entry is decided
-   * by the work, because only the work knows the outcome (the new version number, the id that was made).
+   * by the work, because only the work knows the outcome (the new version number, the id that was made). Work that
+   * found nothing to change returns no entry.
    */
-  protected async change<T>(ctx: RequestContext, work: (tx: DbClient) => Promise<{ result: T; audit: AuditEntry }>): Promise<T> {
+  protected async change<T>(ctx: RequestContext, work: (tx: DbClient) => Promise<{ result: T; audit: AuditEntry | undefined }>): Promise<T> {
     return this.db.$transaction(async (tx) => {
       const { result, audit } = await work(tx);
-      await this.audit.record(tx, ctx, audit);
+      if (audit) await this.audit.record(tx, ctx, audit);
       return result;
     });
   }

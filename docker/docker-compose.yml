@@ -55,6 +55,8 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Sign-in is off here: inside this network the registry would reach Keycloak by another name than the browser
+  # does, and the issuer would not match. Run the registry on the host to sign in (DEVELOPING.md).
   registry:
     image: car-community:local
     environment:

@@ -34,6 +34,28 @@ const ConfigSchema = z.object({
   PORTAL_DIST: z.string().default("../portal/dist"),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
   OTEL_SERVICE_NAME: z.string().default("car-community"),
+
+  /** The organization's OpenID Connect provider (issuer URL). Unset: sign-in is off and every caller is anonymous. */
+  OIDC_ISSUER: z.url().optional(),
+  /** The portal's client at the provider. */
+  OIDC_CLIENT_ID: z.string().min(1).optional(),
+  /** Only for a confidential client; a public client signs in with PKCE alone. */
+  OIDC_CLIENT_SECRET: z.string().min(1).optional(),
+  /** The audience agents' bearer tokens must name: this registry and no other (N5). Defaults to PUBLIC_URL. */
+  OIDC_AUDIENCE: z.string().min(1).optional(),
+  /** Scopes the portal asks for at sign-in. Add the provider's groups scope if it sends groups only on request. */
+  OIDC_SCOPES: z.string().min(1).default("openid profile email"),
+  /** The token claim that lists the caller's groups. */
+  OIDC_GROUPS_CLAIM: z.string().min(1).default("groups"),
+  /** How long a portal session lasts before the person signs in again. */
+  SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(8),
+  /** Group given the administrator role at start when no group has it yet, so the first administrator can sign in. */
+  INITIAL_ADMINISTRATOR_GROUP: z.string().min(1).optional(),
+}).superRefine((c, ctx) => {
+  if (c.OIDC_ISSUER && !c.OIDC_CLIENT_ID) ctx.addIssue({ code: "custom", path: ["OIDC_CLIENT_ID"], message: "required when OIDC_ISSUER is set" });
+  if (!c.OIDC_ISSUER && (c.OIDC_CLIENT_ID || c.OIDC_CLIENT_SECRET)) {
+    ctx.addIssue({ code: "custom", path: ["OIDC_ISSUER"], message: "required when an OIDC client is set" });
+  }
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

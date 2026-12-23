@@ -14,7 +14,7 @@ import type { Role } from "./caller.js";
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 
 /** Where the contract files live: CONTRACTS_DIR, else the repository's contracts/ folder. */
-function contractsDir(): string {
+export function contractsDir(): string {
   if (process.env.CONTRACTS_DIR) return resolve(process.env.CONTRACTS_DIR);
   // src/lib or dist/lib -> server -> repository root
   return resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "contracts");

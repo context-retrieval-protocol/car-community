@@ -23,6 +23,8 @@ Third-party components included in or required by this implementation, with thei
 | express | 5.3.0 | MIT | https://github.com/expressjs/express |
 | graphile-worker | 0.18.1 | MIT | https://github.com/graphile/worker |
 | helmet | 9.0.0 | MIT | https://github.com/helmetjs/helmet |
+| jose (checks agents' access tokens) | 6.3.1 | MIT | https://github.com/panva/jose |
+| openid-client (portal sign-in; with oauth4webapi 3.8.9, MIT) | 6.9.1 | MIT | https://github.com/panva/openid-client |
 | hono (used by @modelcontextprotocol/node) | 4.13.27 | MIT | https://github.com/honojs/hono |
 | pg | 8.23.1 | MIT | https://github.com/brianc/node-postgres |
 | pino | 10.4.0 | MIT | https://github.com/pinojs/pino |

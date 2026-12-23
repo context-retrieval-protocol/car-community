@@ -1,6 +1,6 @@
 /**
- * Who is calling. Sign-in (plan step 6) fills in a signed-in caller; until then, and for every request without a
- * token, the caller is anonymous. Services receive the caller through the RequestContext and never read headers.
+ * Who is calling: signed in through the portal or with a bearer token, or anonymous for every request without
+ * either. Services receive the caller through the RequestContext and never read headers.
  */
 
 export const ROLES = ["reader", "publisher", "reviewer", "administrator"] as const;
@@ -8,6 +8,22 @@ export type Role = (typeof ROLES)[number];
 
 /** Roles are ordered: each one includes the rights of the roles before it ("Minimum role" in the contract). */
 const RANK: Record<Role, number> = { reader: 1, publisher: 2, reviewer: 3, administrator: 4 };
+
+/** The OAuth scope that carries each role in a bearer token (docs/specification/api.md). */
+export const ROLE_SCOPES: Record<Role, string> = {
+  reader: "car.read",
+  publisher: "car.publish",
+  reviewer: "car.review",
+  administrator: "car.admin",
+};
+
+/** The highest role a token's scopes allow, or undefined when it carries none of the registry's scopes. */
+export function roleForScopes(scopes: Iterable<string>): Role | undefined {
+  const granted = new Set(scopes);
+  let best: Role | undefined;
+  for (const role of ROLES) if (granted.has(ROLE_SCOPES[role]) && (!best || RANK[role] > RANK[best])) best = role;
+  return best;
+}
 
 export interface CallerIdentity {
   /** Stable subject from the identity provider. */
@@ -64,6 +80,20 @@ export class Caller {
   hasRole(minimum: Role): boolean {
     const best = this.highestRole;
     return best !== undefined && RANK[best] >= RANK[minimum];
+  }
+
+  /**
+   * The same caller with no role above the given one: a bearer token's scopes never exceed the caller's role, and its
+   * role never exceeds the token's scopes. With no maximum the caller keeps no role at all.
+   */
+  limitedTo(maximum: Role | undefined): Caller {
+    const roles = maximum ? [...this.roles].filter((r) => RANK[r] <= RANK[maximum]) : [];
+    const best = this.highestRole;
+    // A higher role includes the lower ones, so the cap itself is held whenever the caller held anything above it.
+    if (maximum && best && RANK[best] > RANK[maximum]) roles.push(maximum);
+    const capped = new Set(roles);
+    const namespaces = maximum && RANK[maximum] >= RANK.publisher ? this.publisherNamespaces : [];
+    return new Caller(this.identity, capped, namespaces);
   }
 
   mayPublishUnder(namespace: string): boolean {

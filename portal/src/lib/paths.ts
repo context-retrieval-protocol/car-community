@@ -20,3 +20,5 @@ export function authoritiesPath(filters: AuthorityFilters = {}): string {
 
 export const DOMAINS_PATH = "/domains";
 export const CONNECT_PATH = "/connect";
+export const ACCESS_PATH = "/access";
+export const SIGN_IN_FAILED_PATH = "/sign-in-failed";

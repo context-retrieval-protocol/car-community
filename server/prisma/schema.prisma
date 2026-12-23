@@ -268,3 +268,31 @@ model RateLimit {
 
   @@map("rate_limits")
 }
+
+/// A person signed in to the portal (plan step 6). The cookie holds a random token; only its SHA-256 is kept here.
+/// Name, email and groups are the only personal data (N10), refreshed at every sign-in.
+model Session {
+  tokenHash String   @id @map("token_hash") @db.Char(64)
+  subject   String
+  name      String?
+  email     String?
+  groups    String[]
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// A portal sign-in on its way through the identity provider: the PKCE verifier and nonce for one state value,
+/// kept for ten minutes at most.
+model SignInRequest {
+  state        String   @id @db.VarChar(64)
+  codeVerifier String   @map("code_verifier") @db.VarChar(128)
+  nonce        String   @db.VarChar(64)
+  returnTo     String   @map("return_to")
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("sign_in_requests")
+}

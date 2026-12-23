@@ -38,14 +38,19 @@ export function createApp(container: Container): Express {
       },
     }),
   );
-  // Who is calling, then whether they are over their limit (N8), for every request to REST or MCP.
+  // Who is calling, then whether they are over their limit (N8), for every request to REST, MCP or portal sign-in.
   const isApi = (req: express.Request) =>
-    req.path.startsWith("/v1/") || req.path === "/v1" || req.path === "/mcp" || (config.MCP_HOST !== undefined && req.hostname === config.MCP_HOST);
+    req.path.startsWith("/v1/") ||
+    req.path === "/v1" ||
+    req.path === "/mcp" ||
+    req.path.startsWith("/auth/") ||
+    (config.MCP_HOST !== undefined && req.hostname === config.MCP_HOST);
   const forApi = (handler: RequestHandler): RequestHandler => (req, res, next) => (isApi(req) ? handler(req, res, next) : next());
   app.use(forApi(authenticate(container.authenticator)), forApi(rateLimit(container.rateLimiter)));
   app.use(express.json({ limit: BODY_LIMIT, type: ["application/json", "application/*+json"] }));
 
   app.use(healthRouter(container.health));
+  app.use(container.authRouter);
   for (const router of container.v1Routers) app.use(router.router);
   app.use(container.mcpRouter);
   app.use("/v1", notFoundHandler());
@@ -54,10 +59,10 @@ export function createApp(container: Container): Express {
   if (existsSync(resolve(portal, "index.html"))) {
     app.use(express.static(portal, { index: false, maxAge: "1h" }));
     // Portal pages are client-side routes: every other GET for a page answers with the portal's shell.
-    app.get(/^\/(?!v1\/|mcp|healthz|readyz).*/, (req, res, next) => (req.accepts("html") ? res.sendFile(resolve(portal, "index.html")) : next()));
+    app.get(/^\/(?!v1\/|mcp|healthz|readyz|auth\/|\.well-known\/).*/, (req, res, next) => (req.accepts("html") ? res.sendFile(resolve(portal, "index.html")) : next()));
   }
 
   app.use(notFoundHandler());
-  app.use(problemHandler());
+  app.use(problemHandler({ resourceMetadataUrl: container.resourceMetadataUrl }));
   return app;
 }

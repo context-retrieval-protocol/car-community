@@ -22,6 +22,9 @@ export type VersionEntry = Schemas["VersionEntry"];
 export type VersionPage = Schemas["VersionPage"];
 export type DomainEntry = Schemas["DomainEntry"];
 export type DomainPage = Schemas["DomainPage"];
+export type RoleAssignment = Schemas["RoleAssignment"];
+export type RoleAssignmentInput = Schemas["RoleAssignmentInput"];
+export type RoleAssignmentPage = Schemas["RoleAssignmentPage"];
 
 /** An operation's query parameters after validate(): defaults filled in, so defaulted fields are present. */
 export type QueryOf<Op extends keyof operations> = NonNullable<operations[Op]["parameters"]["query"]>;

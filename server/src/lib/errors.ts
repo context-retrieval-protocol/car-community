@@ -58,8 +58,9 @@ export class BadRequestError extends RegistryError {
 export class UnauthorizedError extends RegistryError {
   readonly status = 401;
   readonly title = "Sign-in required";
-  constructor(detail = "Sign in to use this operation.") {
-    super("sign-in-required", detail, { headers: { "WWW-Authenticate": "Bearer" } });
+  /** The RFC 6750 challenge: an invalid token is named as such, so a client knows to get a new one. */
+  constructor(detail = "Sign in to use this operation.", code: "sign-in-required" | "invalid-token" = "sign-in-required") {
+    super(code, detail, { headers: { "WWW-Authenticate": code === "invalid-token" ? 'Bearer error="invalid_token"' : "Bearer" } });
   }
 }
 
