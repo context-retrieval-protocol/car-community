@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type AuthorityFilters,
-  type AuthoritySummary,
+  type AuthorityResult,
   type DomainEntry,
   type RoleAssignment,
   type RoleAssignmentInput,
@@ -17,12 +17,13 @@ export const registryKeys = {
   endpoints: (authorityId: string) => ["authority", authorityId, "endpoints"] as const,
   versions: (authorityId: string) => ["authority", authorityId, "versions"] as const,
   domains: () => ["domains"] as const,
+  registry: () => ["registry"] as const,
   roleAssignments: () => ["role-assignments"] as const,
 };
 
 export function useAuthorities(filters: AuthorityFilters) {
   const service = useRegistryService();
-  return usePagedQuery<AuthoritySummary>(registryKeys.authorities(filters), (cursor) => service.listAuthorities(filters, cursor));
+  return usePagedQuery<AuthorityResult>(registryKeys.authorities(filters), (cursor) => service.listAuthorities(filters, cursor));
 }
 
 export function useAuthority(authorityId: string | undefined) {
@@ -32,6 +33,12 @@ export function useAuthority(authorityId: string | undefined) {
     queryFn: () => service.getAuthority(authorityId ?? ""),
     enabled: Boolean(authorityId),
   });
+}
+
+/** What this registry is; it never changes while the portal is open. */
+export function useRegistryInfo() {
+  const service = useRegistryService();
+  return useQuery({ queryKey: registryKeys.registry(), queryFn: () => service.getRegistryInfo(), staleTime: Infinity });
 }
 
 export function useEndpoints(authorityId: string) {

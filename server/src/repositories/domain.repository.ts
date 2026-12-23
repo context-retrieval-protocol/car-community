@@ -6,7 +6,7 @@ import { CURRENT_VERSION_JOIN, visibleTo } from "./sql/visibility.js";
 export interface DomainRow {
   id: string;
   name: string;
-  description: string | null;
+  description: string;
   /** Active and deprecated authorities in the domain that the scope may see. */
   authorityCount: number;
   sortName: string;
@@ -31,8 +31,8 @@ export class DomainRepository extends BaseRepository {
     return this.client.domain.count();
   }
 
-  async upsert(domain: { id: string; name: string; description?: string }): Promise<void> {
-    const data = { name: domain.name, description: domain.description ?? null };
+  async upsert(domain: { id: string; name: string; description: string }): Promise<void> {
+    const data = { name: domain.name, description: domain.description };
     await this.client.domain.upsert({ where: { id: domain.id }, create: { id: domain.id, ...data }, update: data });
   }
 }

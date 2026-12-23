@@ -23,7 +23,7 @@ const COLUMNS: DataColumn<DomainEntry>[] = [
       </>
     ),
   },
-  { id: "description", header: "Description", width: "52%", cell: (domain) => domain.description ?? <span className="text-muted-foreground">No description</span> },
+  { id: "description", header: "Description", width: "52%", cell: (domain) => domain.description },
   {
     id: "authorities",
     header: "Authorities",

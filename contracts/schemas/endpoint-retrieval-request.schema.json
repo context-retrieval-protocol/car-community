@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/endpoint-retrieval-request.schema.json",
+  "title": "CAR Endpoint Retrieval Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authorityId"
+  ],
+  "properties": {
+    "authorityId": {
+      "type": "string",
+      "format": "uri"
+    },
+    "endpointIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    }
+  }
+}

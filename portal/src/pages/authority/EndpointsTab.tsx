@@ -30,7 +30,7 @@ export function EndpointsTab() {
         <EmptyState title="No endpoints" description="This authority lists no endpoints at the moment." />
       ) : (
         query.data.endpoints.map((endpoint) => (
-          <EndpointCard key={endpoint.id} endpoint={endpoint} lastCheck={checks.get(endpoint.id)} />
+          <EndpointCard key={endpoint.endpointId} endpoint={endpoint} lastCheck={checks.get(endpoint.endpointId)} />
         ))
       )}
     </>

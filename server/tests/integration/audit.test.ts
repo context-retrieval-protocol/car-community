@@ -17,7 +17,7 @@ class DomainNamingService extends BaseService {
   }
   rename(ctx: RequestContext, id: string, name: string, fail = false) {
     return this.change(ctx, async (tx: DbClient) => {
-      const domain = await tx.domain.upsert({ where: { id }, create: { id, name }, update: { name } });
+      const domain = await tx.domain.upsert({ where: { id }, create: { id, name, description: name }, update: { name } });
       if (fail) throw new Error("fails after writing");
       return { result: domain, audit: { action: "domain.renamed", subject: id, detail: { name } } };
     });

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { changedFields } from "../../src/lib/cad-diff.js";
 import { Caller } from "../../src/lib/caller.js";
 import { Cursor } from "../../src/lib/cursor.js";
-import type { AuthorityRow } from "../../src/repositories/authority.repository.js";
+import type { AuthorityRow, VerificationRow } from "../../src/repositories/authority.repository.js";
 import type { SettingsRepository, SettingsRow } from "../../src/repositories/settings.repository.js";
 import { CadPresenter } from "../../src/services/authorities/cad-presenter.js";
 import type { ServiceDependencies } from "../../src/services/base.service.js";
@@ -72,6 +72,17 @@ describe("SettingsService", () => {
 
 describe("CadPresenter", () => {
   const presenter = new CadPresenter("https://registry.test/");
+  const verification = (over: Partial<VerificationRow> = {}): VerificationRow => ({
+    id: "v",
+    authorityRef: "r",
+    claim: "authority-scope",
+    basis: "Checked the charter",
+    verifiedBy: "Registry operator",
+    verifiedAt: new Date("2026-12-20T00:00:00.000Z"),
+    expiresAt: null,
+    cadVersion: 1,
+    ...over,
+  });
   const row = (over: Partial<AuthorityRow> = {}): AuthorityRow => ({
     ref: "r",
     authorityId: "urn:car:acme.example:a",
@@ -85,29 +96,60 @@ describe("CadPresenter", () => {
     visibilityGroups: [],
     currentVersion: 1,
     version: 1,
-    cad: { name: "A", version: "999", status: "forged", mcpEndpoints: [{ id: "e" }] },
+    cad: { name: "A", version: "999", status: "forged", verification: { state: "verified" }, mcpEndpoints: [{ endpointId: "e" }, { endpointId: "f" }] },
     originType: "direct",
-    originRegistry: "registry.test",
+    originRegistry: "https://registry.test",
     originRetrievedAt: null,
+    createdAt: new Date("2026-12-01T00:00:00.000Z"),
     updatedAt: new Date("2026-12-21T00:00:00.000Z"),
-    matchedOn: [],
     ...over,
   });
 
   it("writes the registry's fields over anything the stored CAD carries", () => {
-    const cad = presenter.cad(row(), [], Visibility.scopeOf(Caller.anonymous()));
-    expect(cad).toMatchObject({ version: "1", status: { registration: "active", operation: "available" }, lastUpdated: "2026-12-21T00:00:00.000Z" });
+    expect(presenter.cad(row(), [])).toMatchObject({
+      version: "1",
+      status: { registration: "active", operation: "available" },
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-21T00:00:00.000Z",
+      verification: { state: "not-verified" },
+    });
   });
 
-  it("removes the endpoints of a withdrawn authority", () => {
-    const withdrawn = row({ registration: "withdrawn" });
-    expect(presenter.cad(withdrawn, [], Visibility.scopeOf(Caller.anonymous())).mcpEndpoints).toEqual([]);
-    expect(presenter.endpointList(withdrawn, []).endpoints).toEqual([]);
+  it("publishes the status description, the replacement and the planned withdrawal under the registry's extensions", () => {
+    const cad = presenter.cad(row({ statusReason: "Moved", replacedBy: "urn:car:acme.example:b", plannedWithdrawal: new Date("2027-03-01T00:00:00.000Z") }), []);
+    expect(cad.status).toEqual({ registration: "active", operation: "available", statusDescription: "Moved" });
+    expect(cad.extensions).toEqual({ "car:replacedBy": "urn:car:acme.example:b", "car:plannedWithdrawal": "2027-03-01" });
   });
 
-  it("gives the planned withdrawal as a date and links the CAD", () => {
-    const status = presenter.summary(row({ plannedWithdrawal: new Date("2027-03-01T00:00:00.000Z"), cad: { name: "A", domains: [], scope: {}, semanticModel: {} } }), []).status;
-    expect(status.plannedWithdrawal).toBe("2027-03-01");
-    expect(presenter.cadRef("urn:car:acme.example:a")).toBe("https://registry.test/v1/authorities/urn%3Acar%3Aacme.example%3Aa");
+  it("summarizes verification records as the specification's verification object", () => {
+    const records = [
+      verification({ expiresAt: new Date("2027-06-01T00:00:00.000Z") }),
+      verification({ id: "w", claim: "endpoint-control", verifiedAt: new Date("2026-12-22T00:00:00.000Z"), expiresAt: new Date("2027-01-01T00:00:00.000Z") }),
+    ];
+    expect(presenter.verification(records)).toEqual({
+      state: "verified",
+      verifiedClaims: ["authority-scope", "endpoint-control"],
+      verifierId: "Registry operator",
+      verifiedAt: "2026-12-22T00:00:00.000Z",
+      expiresAt: "2027-01-01T00:00:00.000Z",
+    });
+    // Two verifiers: none is named. One claim without expiry: no common expiry.
+    const mixed = presenter.verification([verification(), verification({ id: "w", verifiedBy: "Auditor", expiresAt: new Date("2027-01-01T00:00:00.000Z") })]);
+    expect(mixed).not.toHaveProperty("verifierId");
+    expect(mixed).not.toHaveProperty("expiresAt");
+  });
+
+  it("offers no endpoints for a withdrawn authority, and only those asked for otherwise", () => {
+    expect(presenter.endpoints(row({ registration: "withdrawn" }))).toEqual([]);
+    expect(presenter.endpoints(row(), ["f"])).toEqual([{ endpointId: "f" }]);
+    expect(presenter.endpoints(row())).toHaveLength(2);
+  });
+
+  it("names this registry as the source, or the registry an aggregated record came from", () => {
+    const at = new Date("2026-12-23T00:00:00.000Z");
+    expect(presenter.provenance(row(), at)).toEqual({ sourceRegistry: "https://registry.test", retrievedAt: "2026-12-23T00:00:00.000Z" });
+    const aggregated = row({ originType: "aggregated", originRegistry: "https://other.test", originRetrievedAt: new Date("2026-12-10T00:00:00.000Z") });
+    expect(presenter.provenance(aggregated, at)).toEqual({ sourceRegistry: "https://other.test", retrievedAt: "2026-12-10T00:00:00.000Z" });
+    expect(presenter.result(row(), [], at)).toMatchObject({ authorityId: "urn:car:acme.example:a", representation: "complete", sourceRegistry: "https://registry.test" });
   });
 });

@@ -31,15 +31,19 @@ describe("registry labels", () => {
   });
 
   it("describes sign-in, transport, visibility and origin", () => {
-    expect(signIn({ type: "oauth2", scopes: ["a.read"] })).toEqual({ method: "OAuth 2.1", scopes: ["a.read"] });
-    expect(signIn({ type: "mtls" })).toEqual({ method: "Mutual TLS", scopes: [] });
-    expect(signIn({ type: "none" })).toEqual({ method: "None", scopes: [] });
+    expect(signIn({ authentication: { required: true, schemes: ["oauth2"] }, connectionRequirements: ["OAuth scopes: a.read"] })).toEqual({
+      method: "OAuth 2.1",
+      requirements: ["OAuth scopes: a.read"],
+    });
+    expect(signIn({ authentication: { required: true, schemes: ["mtls", "oauth2"] } })).toEqual({ method: "Mutual TLS or OAuth 2.1", requirements: [] });
+    expect(signIn({ authentication: { required: false } })).toEqual({ method: "None", requirements: [] });
+    expect(signIn({})).toEqual({ method: "Not stated", requirements: [] });
     expect(transport("streamable-http")).toBe("Streamable HTTP");
     expect(visibility({ level: "signed-in" })).toBe("Everyone signed in to this registry");
     expect(visibility({ level: "groups", groups: ["finance", "audit"] })).toBe("Members of finance, audit");
     expect(visibility(undefined)).toBe("Anyone, without signing in");
-    expect(origin({ type: "direct", registry: "R" })).toBe("Registered here directly");
-    expect(origin({ type: "aggregated", registry: "Globex registry" })).toBe("Copied from Globex registry");
+    expect(origin("https://registry.test", "https://registry.test")).toBe("Registered here directly");
+    expect(origin("https://globex.example/registry", "https://registry.test")).toBe("Copied from https://globex.example/registry");
   });
 
   it("tones the usual lifecycles and keeps others as written", () => {

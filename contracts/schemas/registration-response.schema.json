@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/registration-response.schema.json",
+  "title": "CAR Registration Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authorityId",
+    "result",
+    "cadVersion",
+    "recordedAt"
+  ],
+  "properties": {
+    "authorityId": {
+      "type": "string",
+      "format": "uri"
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "rejected",
+        "pending-review"
+      ]
+    },
+    "cadVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "recordedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "validationErrors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/validationError"
+      }
+    }
+  },
+  "$defs": {
+    "validationError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

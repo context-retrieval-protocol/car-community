@@ -9,7 +9,7 @@ The registry reads its configuration from environment variables when it starts. 
 | `DATABASE_POOL_MAX` | `10` | Connections the service keeps open |
 | `PORT` | `8480` | HTTP port |
 | `PUBLIC_URL` | `http://localhost:8480` | Address the registry is reached at, used in links it returns |
-| `REGISTRY_ID` | `localhost` | Name the registry gives itself in descriptions it returns |
+| `REGISTRY_ID` | `PUBLIC_URL` | The registry's identifier, a URI: the `sourceRegistry` of every answer it gives (CAR 13.9) |
 | `TRUST_PROXY` | `0` | Number of reverse proxies in front of the registry, so caller addresses are read correctly |
 | `MCP_HOST` | none | A hostname that serves MCP at its root as well as at `/mcp`, for example `mcp.contextauthorityregistry.com` |
 | `CORS_ORIGINS` | empty | Comma-separated origins allowed to call the API from a browser. The portal is served by the registry itself and needs none. |

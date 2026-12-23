@@ -49,13 +49,27 @@ describe("Seed import", () => {
     const broken = { ...entry, cad: { ...entry.cad, authorityId: "urn:car:acme.example:broken", scope: { description: "x" } } } as typeof entry;
     const error = await seed.importAuthority(seedContext, broken).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RegistryError);
-    expect((error as RegistryError).toProblem()).toMatchObject({ status: 422, errors: [{ check: "schema", path: "/cad/scope/limitations" }] });
+    expect((error as RegistryError).toProblem()).toMatchObject({ status: 422, carCode: "invalid-cad", errors: [{ check: "schema", path: "/cad/scope/resourceTypeIds" }] });
     expect(await db.authority.count({ where: { authorityId: "urn:car:acme.example:broken" } })).toBe(0);
+  });
+
+  it("refuses an identifier outside this registry's urn:car:<namespace>:<name> form (decision 16)", async () => {
+    const entry = exampleAuthorities()[0]!;
+    const other = { ...entry, cad: { ...entry.cad, authorityId: "https://acme.example/authorities/architecture" } };
+    const error = await seed.importAuthority(seedContext, other).catch((e: unknown) => e);
+    expect((error as RegistryError).toProblem()).toMatchObject({ status: 422, errors: [{ check: "identifier", path: "/cad/authorityId" }] });
+  });
+
+  it("refuses the fields only the registry writes", async () => {
+    const entry = exampleAuthorities()[0]!;
+    const forged = { ...entry, cad: { ...entry.cad, authorityId: "urn:car:acme.example:forged", verification: { state: "verified" } } } as typeof entry;
+    const error = await seed.importAuthority(seedContext, forged).catch((e: unknown) => e);
+    expect((error as RegistryError).toProblem().errors).toEqual([expect.objectContaining({ path: "/cad/verification" })]);
   });
 
   it(`refuses a CAD over ${MAX_CAD_BYTES / 1024} KB (N8)`, async () => {
     const entry = exampleAuthorities()[0]!;
-    const big = { ...entry, cad: { ...entry.cad, authorityId: "urn:car:acme.example:big", description: "x".repeat(4000), documentation: Array.from({ length: 140 }, (_, i) => `https://docs.acme.example/${"p".repeat(1900)}/${i}`) } };
+    const big = { ...entry, cad: { ...entry.cad, authorityId: "urn:car:acme.example:big", description: "x".repeat(8000), documentation: Array.from({ length: 140 }, (_, i) => ({ uri: `https://docs.acme.example/${"p".repeat(1900)}/${i}` })) } };
     await expect(seed.importAuthority(seedContext, big)).rejects.toThrow(/does not match the contract/);
   });
 });

@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "contract:generate": "openapi-typescript ../contracts/car-openapi.yaml -o src/generated/contract.ts",
+    "contract:generate": "node ../scripts/bundle-contracts.mjs src/generated/car-openapi.bundled.json && openapi-typescript src/generated/car-openapi.bundled.json -o src/generated/contract.ts",
     "dev": "npm run contract:generate && vite",
     "build": "npm run contract:generate && tsc --noEmit && vite build",
     "typecheck": "npm run contract:generate && tsc --noEmit",

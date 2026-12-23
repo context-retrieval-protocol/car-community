@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/endpoint-retrieval-response.schema.json",
+  "title": "CAR Endpoint Retrieval Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authorityId",
+    "endpoints",
+    "retrievedAt"
+  ],
+  "properties": {
+    "authorityId": {
+      "type": "string",
+      "format": "uri"
+    },
+    "endpoints": {
+      "type": "array",
+      "items": {
+        "$ref": "https://contextauthorityregistry.org/schemas/cad/0.10/cad.schema.json#/$defs/mcpEndpoint"
+      }
+    },
+    "retrievedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -1,45 +1,59 @@
-// Copies the CAR contract files into contracts/ and checks them.
-// Usage: npm run contracts:sync -- <source folder>
-import { copyFileSync, existsSync, readFileSync } from "node:fs";
+// Takes a version of the CAR specification's JSON Schemas into contracts/schemas and checks them.
+// Usage: npm run contracts:sync -- <folder holding the specification's *.schema.json files>
+//
+// The schemas are copied unchanged, as the specification publishes them. The script refuses a set where a schema has
+// no $id, does not compile as JSON Schema 2020-12, or where car-openapi.yaml or car-mcp-tools.json refers to a schema
+// file the set no longer has. It lists what changed; a changed $id means a new schema version (CAR section 22).
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
-import { parse } from "yaml";
 
-const FILES = ["car-openapi.yaml", "car-mcp-tools.json"];
+const require = createRequire(join(import.meta.dirname, "..", "server", "package.json"));
+const { Ajv2020 } = require("ajv/dist/2020.js");
+const addFormats = require("ajv-formats").default ?? require("ajv-formats");
+
 const source = process.argv[2];
 if (!source) {
-  console.error("Usage: npm run contracts:sync -- <source folder>");
+  console.error("Usage: npm run contracts:sync -- <folder holding the specification's *.schema.json files>");
   process.exit(1);
 }
-const target = resolve(import.meta.dirname, "..", "contracts");
+const contracts = resolve(import.meta.dirname, "..", "contracts");
+const target = join(contracts, "schemas");
+const fail = (message) => {
+  console.error(message);
+  process.exit(1);
+};
 
-for (const file of FILES) {
-  const from = join(source, file);
-  if (!existsSync(from)) {
-    console.error(`Missing ${from}`);
-    process.exit(1);
+const files = readdirSync(source).filter((f) => f.endsWith(".schema.json")).sort();
+if (!files.length) fail(`No *.schema.json files in ${source}`);
+const schemas = new Map(files.map((f) => [f, JSON.parse(readFileSync(join(source, f), "utf8"))]));
+for (const [file, schema] of schemas) if (typeof schema.$id !== "string") fail(`${file} has no $id`);
+
+// The same validator settings the service uses (server/src/lib/contracts.ts).
+const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false, strictTypes: false, allowUnionTypes: true });
+addFormats(ajv);
+for (const schema of schemas.values()) ajv.addSchema(schema);
+for (const [file, schema] of schemas) {
+  try {
+    ajv.getSchema(schema.$id);
+  } catch (error) {
+    fail(`${file} does not compile: ${error.message}`);
   }
 }
 
-const openapi = parse(readFileSync(join(source, FILES[0]), "utf8"));
-const missing = [];
-for (const [path, item] of Object.entries(openapi.paths ?? {})) {
-  for (const [method, op] of Object.entries(item)) {
-    if (!op.operationId) missing.push(`${method.toUpperCase()} ${path}`);
-  }
-}
-if (missing.length) {
-  console.error(`Operations without operationId:\n  ${missing.join("\n  ")}`);
-  process.exit(1);
-}
-const tools = JSON.parse(readFileSync(join(source, FILES[1]), "utf8"));
-if (!Array.isArray(tools.tools)) {
-  console.error("car-mcp-tools.json has no tools array");
-  process.exit(1);
-}
+const referenced = new Set(
+  [readFileSync(join(contracts, "car-openapi.yaml"), "utf8"), readFileSync(join(contracts, "car-mcp-tools.json"), "utf8")]
+    .flatMap((text) => [...text.matchAll(/\.\/schemas\/([A-Za-z0-9._-]+\.schema\.json)/g)].map((m) => m[1])),
+);
+const lost = [...referenced].filter((file) => !schemas.has(file));
+if (lost.length) fail(`The contract refers to schemas this set does not have:\n  ${lost.join("\n  ")}`);
 
-for (const file of FILES) {
-  const before = existsSync(join(target, file)) ? readFileSync(join(target, file), "utf8") : "";
-  copyFileSync(join(source, file), join(target, file));
-  const after = readFileSync(join(target, file), "utf8");
-  console.log(`${file}: ${before === after ? "unchanged" : "updated"}`);
+for (const [file, schema] of schemas) {
+  const path = join(target, file);
+  const before = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
+  writeFileSync(path, `${JSON.stringify(schema, null, 2)}\n`);
+  const state = !before ? "added" : JSON.stringify(before) === JSON.stringify(schema) ? "unchanged" : before.$id === schema.$id ? "updated" : `new version (${schema.$id})`;
+  console.log(`${file}: ${state}`);
 }
+const kept = readdirSync(target).filter((f) => f.endsWith(".schema.json") && !schemas.has(f));
+if (kept.length) console.log(`Not in this set, left in place: ${kept.join(", ")}`);

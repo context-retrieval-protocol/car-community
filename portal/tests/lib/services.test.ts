@@ -3,23 +3,23 @@ import { ApiError } from "@/services/api-error";
 import { shouldRetry } from "@/services/query-client";
 import { createRegistryClient, unwrap } from "@/services/registry-client";
 import { PAGE_SIZE, RegistryService } from "@/services/registry.service";
-import { cad, problem } from "../support/fixtures";
-import { FakeRegistry, page } from "../support/fake-registry";
+import { description, problem, result } from "../support/fixtures";
+import { authorities, FakeRegistry } from "../support/fake-registry";
 
 const ORIGIN = "http://registry.test";
 const serviceOver = (registry: FakeRegistry) => new RegistryService(createRegistryClient({ baseUrl: ORIGIN, fetch: registry.fetch }));
 
 describe("RegistryService", () => {
   it("asks for authorities sorted by name, one page at a time, with only the filters set", async () => {
-    const registry = new FakeRegistry().on(/^\/v1\/authorities$/, page([]));
-    await serviceOver(registry).listAuthorities({ q: "architecture", domain: "data", registration: "withdrawn" }, "next-page");
+    const registry = new FakeRegistry().on(/^\/v1\/authorities$/, authorities([]));
+    await serviceOver(registry).listAuthorities({ q: "architecture", domain: "urn:car:domain:data", registration: "withdrawn" }, "next-page");
     const [url] = registry.requests;
     expect(url?.pathname).toBe("/v1/authorities");
     expect(Object.fromEntries(url?.searchParams ?? [])).toEqual({
       sort: "name",
       limit: String(PAGE_SIZE),
       q: "architecture",
-      domain: "data",
+      domain: "urn:car:domain:data",
       registration: "withdrawn",
       cursor: "next-page",
     });
@@ -28,10 +28,17 @@ describe("RegistryService", () => {
   });
 
   it("percent-encodes the identifier in the path", async () => {
-    const registry = new FakeRegistry().on(/^\/v1\/authorities\/[^/]+$/, { body: cad() });
-    const result = await serviceOver(registry).getAuthority("urn:car:acme.example:architecture");
+    const registry = new FakeRegistry().on(/^\/v1\/authorities\/[^/]+$/, { body: description() });
+    const answer = await serviceOver(registry).getAuthority("urn:car:acme.example:architecture");
     expect(registry.requests[0]?.pathname).toBe("/v1/authorities/urn%3Acar%3Aacme.example%3Aarchitecture");
-    expect(result.name).toBe("Enterprise Architecture Authority");
+    expect(answer.cad.name).toBe("Enterprise Architecture Authority");
+  });
+
+  it("reads the specification's discovery page as the portal's page: hasMore is a partial result", async () => {
+    const registry = new FakeRegistry().on(/^\/v1\/authorities$/, authorities([result()], { hasMore: true, nextCursor: "p2", total: 7 }));
+    expect(await serviceOver(registry).listAuthorities({})).toEqual({ items: [result()], completeness: "partial", nextCursor: "p2", total: 7 });
+    const last = new FakeRegistry().on(/^\/v1\/authorities$/, authorities([result()]));
+    expect(await serviceOver(last).listAuthorities({})).toEqual({ items: [result()], completeness: "complete", total: 1 });
   });
 
   it("throws the registry's problem as an ApiError", async () => {

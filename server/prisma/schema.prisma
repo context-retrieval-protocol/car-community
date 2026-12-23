@@ -12,7 +12,9 @@ datasource db {
 }
 
 enum RegistrationStatus {
+  pending
   active
+  suspended
   deprecated
   withdrawn
 
@@ -22,6 +24,8 @@ enum RegistrationStatus {
 enum OperationStatus {
   available
   unavailable
+  degraded
+  unknown
 
   @@map("operation_status")
 }
@@ -190,10 +194,11 @@ model EndpointCheck {
   @@map("endpoint_checks")
 }
 
+/// An Information Domain. The identifier is a URI (CAR schema 0.10), such as urn:car:domain:security.
 model Domain {
   id          String   @id
   name        String
-  description String?
+  description String
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

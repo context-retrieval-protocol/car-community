@@ -1,25 +1,30 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { domain, problem, summary } from "../support/fixtures";
-import { FakeRegistry, page } from "../support/fake-registry";
+import { domain, problem, result } from "../support/fixtures";
+import { authorities, FakeRegistry, page } from "../support/fake-registry";
 import { renderRoute } from "../support/render";
 import { viewport } from "../support/setup";
 
 const AUTHORITIES = /^\/v1\/authorities$/;
 const DOMAINS = /^\/v1\/domains$/;
 
-const security = summary({
+const security = result({
   authorityId: "urn:car:acme.example:security",
   name: "Security Policy Authority",
-  domains: [{ id: "security", name: "Security" }, { id: "architecture", name: "Architecture" }],
+  domains: [
+    { id: "urn:car:domain:security", name: "Security", description: "Security policies" },
+    { id: "urn:car:domain:architecture", name: "Architecture", description: "Architecture decisions" },
+  ],
   status: { registration: "deprecated", operation: "available" },
-  verifiedClaims: [],
+  verification: { state: "not-verified" },
 });
+
+const architecture = result({ verification: { state: "verified", verifiedClaims: ["publisher-identity", "endpoint-control"] } });
 
 function registry() {
   return new FakeRegistry()
-    .on(DOMAINS, page([domain(), domain({ id: "security", name: "Security", authorityCount: 1 })]))
-    .on(AUTHORITIES, page([summary(), security]));
+    .on(DOMAINS, page([domain(), domain({ id: "urn:car:domain:security", name: "Security", authorityCount: 1 })]))
+    .on(AUTHORITIES, authorities([architecture, security]));
 }
 
 const lastQuery = (fake: FakeRegistry) => Object.fromEntries(fake.requestsTo(AUTHORITIES).at(-1)?.searchParams ?? []);
@@ -58,18 +63,18 @@ describe("Authorities page", () => {
     await screen.findByRole("table", { name: "Authorities" });
     const domainSelect = await screen.findByRole("combobox", { name: "Domain" });
     await within(domainSelect).findByRole("option", { name: "Security" });
-    fireEvent.change(domainSelect, { target: { value: "security" } });
-    await waitFor(() => expect(lastQuery(fake).domain).toBe("security"));
+    fireEvent.change(domainSelect, { target: { value: "urn:car:domain:security" } });
+    await waitFor(() => expect(lastQuery(fake).domain).toBe("urn:car:domain:security"));
     fireEvent.change(screen.getByRole("combobox", { name: "Registration status" }), { target: { value: "withdrawn" } });
-    await waitFor(() => expect(lastQuery(fake)).toMatchObject({ domain: "security", registration: "withdrawn" }));
-    expect(router.state.location.search).toBe("?domain=security&status=withdrawn");
+    await waitFor(() => expect(lastQuery(fake)).toMatchObject({ domain: "urn:car:domain:security", registration: "withdrawn" }));
+    expect(router.state.location.search).toBe("?domain=urn%3Acar%3Adomain%3Asecurity&status=withdrawn");
   });
 
   it("opens with the filters in the address", async () => {
     const fake = registry();
-    renderRoute("/?domain=security&status=deprecated&q=policy", fake);
+    renderRoute("/?domain=urn%3Acar%3Adomain%3Asecurity&status=deprecated&q=policy", fake);
     await screen.findByRole("table", { name: "Authorities" });
-    expect(lastQuery(fake)).toMatchObject({ q: "policy", domain: "security", registration: "deprecated" });
+    expect(lastQuery(fake)).toMatchObject({ q: "policy", domain: "urn:car:domain:security", registration: "deprecated" });
     expect(screen.getByRole("searchbox", { name: "Search authorities" })).toHaveValue("policy");
     expect(screen.getByRole("combobox", { name: "Registration status" })).toHaveValue("deprecated");
   });
@@ -82,7 +87,7 @@ describe("Authorities page", () => {
   });
 
   it("says when nothing matches and clears the filters", async () => {
-    const fake = registry().on(AUTHORITIES, (url) => (url.searchParams.get("q") ? page([]) : page([summary()])));
+    const fake = registry().on(AUTHORITIES, (url) => (url.searchParams.get("q") ? authorities([]) : authorities([result()])));
     const { router } = renderRoute("/?q=nothing", fake);
     expect((await screen.findAllByText("No authorities match"))[0]).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]!);
@@ -91,14 +96,14 @@ describe("Authorities page", () => {
   });
 
   it("says when the registry holds no authorities, without a clear button", async () => {
-    renderRoute("/", registry().on(AUTHORITIES, page([])));
+    renderRoute("/", registry().on(AUTHORITIES, authorities([])));
     expect((await screen.findAllByText("No authorities yet"))[0]).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
   });
 
   it("shows the registry's problem instead of an empty list, and tries again", async () => {
     let calls = 0;
-    const fake = registry().on(AUTHORITIES, () => (++calls === 1 ? { status: 429, body: problem(429, "Too many requests", "Try again in 30 seconds.") } : page([summary()])));
+    const fake = registry().on(AUTHORITIES, () => (++calls === 1 ? { status: 429, body: problem(429, "Too many requests", "Try again in 30 seconds.") } : authorities([result()])));
     renderRoute("/", fake);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Too many requests");
@@ -108,13 +113,13 @@ describe("Authorities page", () => {
   });
 
   it("says when the registry answered only in part", async () => {
-    renderRoute("/", registry().on(AUTHORITIES, page([summary()], { completeness: "partial" })));
+    renderRoute("/", registry().on(AUTHORITIES, authorities([result()], { hasMore: true, nextCursor: "p2" })));
     expect(await screen.findByText(/^1 authority\. Partial result/)).toBeInTheDocument();
   });
 
   it("fetches the next page on request and adds it to the list", async () => {
     const fake = registry().on(AUTHORITIES, (url) =>
-      url.searchParams.get("cursor") === "p2" ? page([security], { total: 2 }) : page([summary()], { nextCursor: "p2", total: 2 }),
+      url.searchParams.get("cursor") === "p2" ? authorities([security], { total: 2 }) : authorities([result()], { hasMore: true, nextCursor: "p2", total: 2 }),
     );
     renderRoute("/", fake);
     fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
@@ -133,9 +138,9 @@ describe("Authorities page", () => {
     const dialog = screen.getByRole("dialog", { name: "Filters" });
     const select = within(dialog).getByLabelText("Domain");
     await within(select).findByRole("option", { name: "Security" });
-    fireEvent.change(select, { target: { value: "security" } });
+    fireEvent.change(select, { target: { value: "urn:car:domain:security" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Show authorities" }));
-    await waitFor(() => expect(lastQuery(fake).domain).toBe("security"));
+    await waitFor(() => expect(lastQuery(fake).domain).toBe("urn:car:domain:security"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

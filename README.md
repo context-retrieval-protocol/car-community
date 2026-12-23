@@ -2,7 +2,7 @@
 
 An open-source, community-maintained implementation of the [Context Authority Registry (CAR) specification](https://github.com/context-retrieval-protocol/car-specification), licensed under the [Apache License 2.0](LICENSE).
 
-> **Status:** Implementation has started. Discovery is served over REST (`/v1/authorities`, `/v1/domains`) and to agents over MCP (`/mcp`: `ca_discover`, `ca_describe`, `ca_endpoints`, `ca_list_domains`); the portal shows the same discovery at `/` (Authorities, each authority’s overview, endpoints, semantic model, history and description, Domains, Connect an agent). People sign in with the organization's OpenID Connect provider and agents with OAuth access tokens; administrators map the provider's groups to the four roles on the Access page. Registration is being built. Each merge to `main` publishes the image `ghcr.io/context-retrieval-protocol/car-community`; [docs/deployment.md](docs/deployment.md) says how to run it and check a deployment. It does not claim conformance to CAR; conformance will be claimed only after the implementation has been tested against a released version of the specification.
+> **Status:** Implementation has started. Discovery is served over REST (`/v1/authorities`, `/v1/domains`) and to agents over MCP (`/mcp`: `ca_discover`, `ca_describe`, `ca_endpoints`, `ca_list_domains`), in the CAR specification's JSON Schemas (CAD and registry interface, schema version 0.10; `/v1/registry` lists them); the portal shows the same discovery at `/` (Authorities, each authority’s overview, endpoints, semantic model, history and description, Domains, Connect an agent). People sign in with the organization's OpenID Connect provider and agents with OAuth access tokens; administrators map the provider's groups to the four roles on the Access page. Registration is being built. Each merge to `main` publishes the image `ghcr.io/context-retrieval-protocol/car-community`; [docs/deployment.md](docs/deployment.md) says how to run it and check a deployment. It does not claim conformance to CAR; conformance will be claimed only after the implementation has been tested against a released version of the specification.
 
 ## Goals
 
@@ -37,7 +37,7 @@ To work on the code, see [DEVELOPING.md](DEVELOPING.md). Configuration is descri
 
 | Folder | Contents |
 |---|---|
-| [`contracts/`](contracts/) | The REST and MCP contracts the code is built from |
+| [`contracts/`](contracts/) | The CAR specification's JSON Schemas and the REST and MCP contracts built on them |
 | [`server/`](server/) | The registry service: REST API, MCP server, jobs, database schema and tests |
 | [`portal/`](portal/) | The web portal |
 | [`docker/`](docker/) | Image and local Docker Compose stack |

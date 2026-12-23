@@ -1,7 +1,12 @@
 import { useOutletContext } from "react-router";
-import type { Cad } from "@/services/registry.service";
+import type { AuthorityDescription, Cad } from "@/services/registry.service";
 
-/** The authority the layout loaded, handed to each tab. */
+/** The authority the layout loaded, handed to each tab: its CAD, provenance and verification records. */
+export function useCurrentDescription(): AuthorityDescription {
+  return useOutletContext<AuthorityDescription>();
+}
+
+/** The CAD of the authority the layout loaded. */
 export function useCurrentAuthority(): Cad {
-  return useOutletContext<Cad>();
+  return useCurrentDescription().cad;
 }

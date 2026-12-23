@@ -5,7 +5,7 @@ const contracts = Contracts.instance();
 
 describe("Contracts: operations", () => {
   it("loads every operation in the OpenAPI file", () => {
-    expect(contracts.allOperations()).toHaveLength(28);
+    expect(contracts.allOperations()).toHaveLength(29);
   });
 
   it("converts contract paths to Express paths", () => {
@@ -79,13 +79,13 @@ describe("Contracts: request checks", () => {
 
   it("checks response bodies for contract tests", () => {
     const check = contracts.responseValidator("listDomains", 200);
-    expect(check({ items: [{ id: "architecture", name: "Architecture", authorityCount: 2 }], completeness: "complete" }).ok).toBe(true);
+    expect(check({ items: [{ id: "urn:car:domain:architecture", name: "Architecture", description: "Decisions", authorityCount: 2 }], completeness: "complete" }).ok).toBe(true);
     expect(check({ items: [] }).ok).toBe(false);
   });
 
   it("knows the problem schema shared by error responses", () => {
     const check = contracts.responseValidator("getAuthority", 404);
-    expect(check({ type: "about:blank", title: "Not found", status: 404 }).ok).toBe(true);
+    expect(check({ type: "about:blank", title: "Not found", status: 404, carCode: "authority-not-found", retryable: false }).ok).toBe(true);
   });
 });
 
@@ -94,9 +94,21 @@ describe("Contracts: MCP tools", () => {
     expect(contracts.allTools().map((t) => t.name).sort()).toEqual(["ca_describe", "ca_discover", "ca_endpoints", "ca_list_domains"]);
   });
 
-  it("fills tool input defaults and refuses unknown arguments", () => {
+  it("checks tool input against the specification: one criterion at least, nothing unknown", () => {
     const check = contracts.toolValidator("ca_discover", "input");
-    expect(check({})).toEqual({ ok: true, value: { registration: ["active", "deprecated"], limit: 25 } });
-    expect(check({ rank: true }).ok).toBe(false);
+    expect(check({ textQuery: "security" })).toEqual({ ok: true, value: { textQuery: "security" } });
+    expect(check({}).ok).toBe(false);
+    expect(check({ page: { pageSize: 5 } }).ok).toBe(false);
+    expect(check({ textQuery: "security", rank: true }).ok).toBe(false);
+    expect(check({ domains: ["not a uri"] }).ok).toBe(false);
+  });
+
+  it("resolves the specification's schemas from contracts/schemas by their $id", () => {
+    expect(contracts.schemaIds()).toHaveLength(11);
+    expect(contracts.schemaIds()).toContain("https://contextauthorityregistry.org/schemas/cad/0.10/cad.schema.json");
+    const output = contracts.toolValidator("ca_discover", "output");
+    expect(output({ results: [], page: { pageSize: 25, hasMore: false } }).ok).toBe(true);
+    // hasMore true requires nextCursor (CAR 13.9.7).
+    expect(output({ results: [], page: { pageSize: 25, hasMore: true } }).ok).toBe(false);
   });
 });

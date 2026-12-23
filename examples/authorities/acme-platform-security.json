@@ -5,64 +5,91 @@
     "description": "Security controls and threat models for services on the Acme platform.",
     "domains": [
       {
-        "id": "security",
+        "id": "urn:car:domain:security",
         "name": "Security",
         "description": "Security policies and controls"
       }
     ],
     "scope": {
       "description": "Security controls for services on the Acme platform.",
+      "resourceTypeIds": [
+        "urn:car:acme.example:platform-security:acme.control"
+      ],
       "limitations": [
         "Does not cover physical security."
       ]
     },
     "semanticModel": {
       "protocol": "CRP",
-      "crpVersions": [
-        "0.1"
-      ],
-      "entryRef": "crp://acme.example/platform-security",
-      "endpointIds": [
-        "primary"
-      ],
+      "discovery": {
+        "uri": "crp://acme.example/platform-security",
+        "endpointIds": [
+          "primary"
+        ],
+        "capabilityId": "urn:crp:capability:context-resolution"
+      },
       "definitionCategories": [
         "resource-type",
         "relationship-type"
       ],
-      "index": [
-        {
-          "id": "acme.control",
-          "kind": "resource-type",
-          "name": "Security control",
-          "version": "1",
-          "lifecycle": "approved"
-        },
-        {
-          "id": "acme.mitigates",
-          "kind": "relationship-type",
-          "name": "Mitigates",
-          "version": "1",
-          "lifecycle": "approved"
-        }
-      ]
+      "semanticModelVersion": "1"
     },
-    "mcpEndpoints": [
+    "capabilities": [
       {
-        "id": "primary",
-        "uri": "https://context.acme.example/platform-security/mcp",
-        "transport": "streamable-http",
-        "mcpVersions": [
-          "2026-07-28"
-        ],
-        "crpVersions": [
+        "capabilityId": "urn:crp:capability:context-resolution",
+        "supported": true,
+        "versions": [
           "0.1"
         ],
-        "authentication": {
-          "type": "oauth2",
-          "scopes": [
-            "context.read"
+        "definitionUri": "https://context.acme.example/platform-security/definitions/capabilities/context-resolution"
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-lenses",
+        "supported": true,
+        "versions": [
+          "0.1"
+        ]
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-graph",
+        "supported": false,
+        "limitations": [
+          "Context Graph construction is not supported."
+        ]
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-intent",
+        "supported": true,
+        "versions": [
+          "0.1"
+        ]
+      }
+    ],
+    "mcpEndpoints": [
+      {
+        "endpointId": "primary",
+        "uri": "https://context.acme.example/platform-security/mcp",
+        "transport": "streamable-http",
+        "protocolVersions": {
+          "mcp": [
+            "2026-07-28"
+          ],
+          "crp": [
+            "0.1"
           ]
-        }
+        },
+        "authentication": {
+          "required": true,
+          "schemes": [
+            "oauth2"
+          ]
+        },
+        "connectionRequirements": [
+          "OAuth scopes: context.read"
+        ],
+        "capabilityIds": [
+          "urn:crp:capability:context-resolution"
+        ]
       }
     ],
     "protocolSupport": {
@@ -71,6 +98,24 @@
       ],
       "crp": [
         "0.1"
+      ]
+    },
+    "extensions": {
+      "car:definitionIndex": [
+        {
+          "id": "urn:car:acme.example:platform-security:acme.control",
+          "kind": "resource-type",
+          "name": "Security control",
+          "version": "1",
+          "lifecycle": "approved"
+        },
+        {
+          "id": "urn:car:acme.example:platform-security:acme.mitigates",
+          "kind": "relationship-type",
+          "name": "Mitigates",
+          "version": "1",
+          "lifecycle": "approved"
+        }
       ]
     }
   },

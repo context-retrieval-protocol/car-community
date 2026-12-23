@@ -6,30 +6,38 @@ import { CHECK_RESULT, signIn, transport } from "@/lib/registry-labels";
 import type { EndpointCheck, McpEndpoint } from "@/services/registry.service";
 
 export function endpointName(endpoint: McpEndpoint): string {
-  return endpoint.name ?? endpoint.id;
+  return endpoint.endpointId;
 }
 
 function SignIn({ endpoint }: { endpoint: McpEndpoint }) {
-  const { method, scopes } = signIn(endpoint.authentication);
-  if (scopes.length === 0) return <>{method}</>;
+  const { method, requirements } = signIn(endpoint);
   return (
     <>
-      {method}, {scopes.length === 1 ? "scope" : "scopes"} <span className="text-code">{scopes.join(" ")}</span>
+      {method}
+      {requirements.map((requirement) => (
+        <span key={requirement}>
+          <br />
+          <span className="text-small text-muted-foreground">{requirement}</span>
+        </span>
+      ))}
     </>
   );
 }
 
+const SELECTOR_LOCATION: Record<string, string> = { header: "header", initialization: "initialization parameter", request: "request parameter", other: "parameter" };
+
 function Serves({ endpoint }: { endpoint: McpEndpoint }) {
-  const selector = endpoint.selector;
+  const selector = endpoint.authoritySelector;
   if (!selector) return <>This authority only</>;
-  const how = selector.type === "header" ? "header" : "metadata field";
   return (
     <>
-      Several authorities. Select this one with the {how}
-      <br />
-      <span className="text-code">
-        {selector.name}: {selector.value}
-      </span>
+      Several authorities. Select this one with the {SELECTOR_LOCATION[selector.location] ?? "parameter"} <span className="text-code">{selector.parameter}</span>
+      {selector.description && (
+        <>
+          <br />
+          <span className="text-small text-muted-foreground">{selector.description}</span>
+        </>
+      )}
     </>
   );
 }
@@ -69,9 +77,9 @@ export function EndpointCard({ endpoint, lastCheck }: { endpoint: McpEndpoint; l
             label: "Protocol versions",
             value: (
               <>
-                {versionList("MCP", endpoint.mcpVersions)}
+                {versionList("MCP", endpoint.protocolVersions?.mcp ?? [])}
                 <br />
-                {versionList("CRP", endpoint.crpVersions)}
+                {versionList("CRP", endpoint.protocolVersions?.crp ?? [])}
               </>
             ),
           },

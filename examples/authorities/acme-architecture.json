@@ -5,75 +5,100 @@
     "description": "Architecture decisions, principles and reference architectures that apply to Acme engineering projects.",
     "domains": [
       {
-        "id": "architecture",
+        "id": "urn:car:domain:architecture",
         "name": "Architecture",
         "description": "Architecture decisions, principles and standards"
       }
     ],
     "scope": {
       "description": "Architecture decisions and principles for every Acme product team.",
+      "resourceTypeIds": [
+        "urn:car:acme.example:architecture:acme.adr",
+        "urn:car:acme.example:architecture:acme.principle"
+      ],
       "limitations": [
         "Does not cover security controls; see the platform security authority."
       ],
       "boundaries": [
-        "Acme engineering"
+        {
+          "dimension": "organization",
+          "value": "Acme engineering"
+        }
       ]
     },
     "semanticModel": {
       "protocol": "CRP",
-      "crpVersions": [
-        "0.1"
-      ],
-      "entryRef": "crp://acme.example/architecture",
-      "endpointIds": [
-        "primary"
-      ],
+      "discovery": {
+        "uri": "crp://acme.example/architecture",
+        "endpointIds": [
+          "primary"
+        ],
+        "capabilityId": "urn:crp:capability:context-resolution"
+      },
       "definitionCategories": [
         "resource-type",
-        "capability"
+        "capability",
+        "relationship-type"
       ],
-      "index": [
-        {
-          "id": "acme.adr",
-          "kind": "resource-type",
-          "name": "Architecture decision record",
-          "version": "1",
-          "lifecycle": "approved"
-        },
-        {
-          "id": "acme.principle",
-          "kind": "resource-type",
-          "name": "Architecture principle",
-          "version": "1",
-          "lifecycle": "approved"
-        },
-        {
-          "id": "acme.review",
-          "kind": "capability",
-          "name": "Architecture review",
-          "version": "1",
-          "lifecycle": "approved"
-        }
-      ]
+      "semanticModelVersion": "1"
     },
-    "mcpEndpoints": [
+    "capabilities": [
       {
-        "id": "primary",
-        "uri": "https://context.acme.example/architecture/mcp",
-        "transport": "streamable-http",
-        "mcpVersions": [
-          "2026-07-28",
-          "2025-11-25"
-        ],
-        "crpVersions": [
+        "capabilityId": "urn:crp:capability:context-resolution",
+        "supported": true,
+        "versions": [
           "0.1"
         ],
-        "authentication": {
-          "type": "oauth2",
-          "scopes": [
-            "context.read"
+        "definitionUri": "https://context.acme.example/architecture/definitions/capabilities/context-resolution"
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-lenses",
+        "supported": true,
+        "versions": [
+          "0.1"
+        ]
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-graph",
+        "supported": true,
+        "versions": [
+          "0.1"
+        ]
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-intent",
+        "supported": true,
+        "versions": [
+          "0.1"
+        ]
+      }
+    ],
+    "mcpEndpoints": [
+      {
+        "endpointId": "primary",
+        "uri": "https://context.acme.example/architecture/mcp",
+        "transport": "streamable-http",
+        "protocolVersions": {
+          "mcp": [
+            "2026-07-28",
+            "2025-11-25"
+          ],
+          "crp": [
+            "0.1"
           ]
-        }
+        },
+        "authentication": {
+          "required": true,
+          "schemes": [
+            "oauth2"
+          ]
+        },
+        "connectionRequirements": [
+          "OAuth scopes: context.read"
+        ],
+        "capabilityIds": [
+          "urn:crp:capability:context-resolution"
+        ]
       }
     ],
     "protocolSupport": {
@@ -86,11 +111,46 @@
       ]
     },
     "publisher": {
+      "publisherId": "urn:car:publisher:acme.example",
       "name": "Acme Architecture Office",
       "contact": "architecture@acme.example"
     },
     "documentation": [
-      "https://docs.acme.example/architecture"
-    ]
+      {
+        "uri": "https://docs.acme.example/architecture"
+      }
+    ],
+    "extensions": {
+      "car:definitionIndex": [
+        {
+          "id": "urn:car:acme.example:architecture:acme.adr",
+          "kind": "resource-type",
+          "name": "Architecture decision record",
+          "version": "1",
+          "lifecycle": "approved"
+        },
+        {
+          "id": "urn:car:acme.example:architecture:acme.principle",
+          "kind": "resource-type",
+          "name": "Architecture principle",
+          "version": "1",
+          "lifecycle": "approved"
+        },
+        {
+          "id": "urn:car:acme.example:architecture:acme.review",
+          "kind": "capability",
+          "name": "Architecture review",
+          "version": "1",
+          "lifecycle": "approved"
+        },
+        {
+          "id": "urn:car:acme.example:architecture:acme.supersedes",
+          "kind": "relationship-type",
+          "name": "Supersedes",
+          "version": "1",
+          "lifecycle": "approved"
+        }
+      ]
+    }
   }
 }

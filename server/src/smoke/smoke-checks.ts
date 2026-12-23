@@ -104,8 +104,11 @@ const mcp: SmokeCheck = {
       const offered = new Set(tools.map((t) => t.name));
       const missing = Contracts.instance().allTools().map((t) => t.name).filter((n) => !offered.has(n));
       expect(missing.length === 0, `the MCP server does not offer ${missing.join(", ")}`);
-      const result = await client.callTool({ name: "ca_discover", arguments: {} });
+      // The specification requires at least one criterion; any text will do, an empty answer is still an answer.
+      const result = await client.callTool({ name: "ca_discover", arguments: { textQuery: "authority" } });
       expect(!result.isError, `ca_discover failed: ${JSON.stringify(result.content)}`);
+      const check = Contracts.instance().toolValidator("ca_discover", "output")(result.structuredContent);
+      expect(check.ok, `ca_discover's answer does not match the specification: ${check.ok ? "" : JSON.stringify(check.issues)}`);
     } catch (err) {
       if (err instanceof SmokeFailure) throw err;
       throw new SmokeFailure(`MCP at ${target.mcpUrl.href}: ${err instanceof Error ? err.message : String(err)}`);

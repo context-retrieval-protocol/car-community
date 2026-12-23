@@ -1,6 +1,6 @@
 import { countOf } from "@/lib/format";
 import { CLAIM, DECLARED_CLAIMS } from "@/lib/registry-labels";
-import type { Cad, Verification, VerificationClaim } from "@/services/registry.service";
+import type { AuthorityDescription, Cad, Verification, VerificationClaim } from "@/services/registry.service";
 
 export interface ClaimRow {
   claim: VerificationClaim;
@@ -27,9 +27,9 @@ function declared(authority: Cad, claim: VerificationClaim): ClaimRow["declared"
 }
 
 /** Declared next to verified, claim by claim. Registration ownership is listed only once it is verified. */
-export function claimRows(authority: Cad): ClaimRow[] {
+export function claimRows({ cad: authority, verifications = [] }: Pick<AuthorityDescription, "cad" | "verifications">): ClaimRow[] {
   const newest = new Map<VerificationClaim, Verification>();
-  for (const verification of authority.verification) {
+  for (const verification of verifications) {
     const current = newest.get(verification.claim);
     if (!current || current.verifiedAt < verification.verifiedAt) newest.set(verification.claim, verification);
   }

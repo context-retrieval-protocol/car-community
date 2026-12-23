@@ -21,8 +21,6 @@ export class DomainService extends BaseService {
   }
 
   private static entry(row: DomainRow): DomainEntry {
-    const entry: DomainEntry = { id: row.id, name: row.name, authorityCount: row.authorityCount };
-    if (row.description) entry.description = row.description;
-    return entry;
+    return { id: row.id, name: row.name, description: row.description, authorityCount: row.authorityCount };
   }
 }

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Ajv2020, type ErrorObject, type ValidateFunction } from "ajv/dist/2020.js";
@@ -7,7 +7,8 @@ import { parse as parseYaml } from "yaml";
 import type { Role } from "./caller.js";
 
 /**
- * The registry's two contract files (contracts/), loaded once. Routes, role guards, request checks, MCP tool checks
+ * The registry's contract files (contracts/), loaded once: the REST contract, the MCP tools and the CAR
+ * specification's JSON Schemas they refer to (contracts/schemas). Routes, role guards, request checks, MCP tool checks
  * and contract tests all read them from here, so no schema or rule is written twice.
  */
 
@@ -65,7 +66,13 @@ export interface ToolDefinition {
   inputSchema: object;
   outputSchema: object;
   annotations?: Record<string, boolean>;
+  _meta?: Record<string, unknown>;
 }
+
+/** The specification's schemas by file name, each with its own $id. */
+type SchemaFiles = Map<string, { $id: string } & Record<string, unknown>>;
+
+const SCHEMA_FILE_REF = /^\.\/schemas\/([^#]+)(#.*)?$/;
 
 export interface ValidationIssue {
   /** JSON Pointer into the checked value, prefixed with its location (/query/limit). */
@@ -75,17 +82,47 @@ export interface ValidationIssue {
 
 export type Validator<T = unknown> = (value: unknown) => { ok: true; value: T } | { ok: false; issues: ValidationIssue[] };
 
-/** Rewrites every local "#/..." reference to point into the registered OpenAPI document. */
-function anchorRefs<T>(node: T): T {
-  if (Array.isArray(node)) return node.map(anchorRefs) as T;
+/**
+ * Rewrites references so they resolve wherever the schema is compiled: a local "#/..." points into the registered
+ * OpenAPI document, and "./schemas/<file>#..." into the specification's schema of that file, by its $id.
+ */
+function anchorRefs<T>(node: T, files: SchemaFiles): T {
+  if (Array.isArray(node)) return node.map((n) => anchorRefs(n, files)) as T;
   if (node && typeof node === "object") {
     const out: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(node)) {
-      out[key] = key === "$ref" && typeof value === "string" && value.startsWith("#/") ? OPENAPI_ID + value : anchorRefs(value);
+      out[key] = key === "$ref" && typeof value === "string" ? resolveRef(value, files) : anchorRefs(value, files);
     }
     return out as T;
   }
   return node;
+}
+
+function resolveRef(ref: string, files: SchemaFiles): string {
+  if (ref.startsWith("#/")) return OPENAPI_ID + ref;
+  const file = SCHEMA_FILE_REF.exec(ref);
+  if (!file) return ref;
+  const schema = files.get(file[1] as string);
+  if (!schema) throw new Error(`The contract refers to contracts/schemas/${file[1]}, which does not exist`);
+  return schema.$id + (file[2] ?? "");
+}
+
+/** Every specification schema a schema refers to, directly or through another, by $id. */
+function referencedSchemas(node: unknown, byId: Map<string, Record<string, unknown>>, found = new Map<string, Record<string, unknown>>()) {
+  if (Array.isArray(node)) node.forEach((n) => referencedSchemas(n, byId, found));
+  else if (node && typeof node === "object") {
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "$ref" && typeof value === "string") {
+        const id = value.split("#")[0] as string;
+        const schema = byId.get(id);
+        if (schema && !found.has(id)) {
+          found.set(id, schema);
+          referencedSchemas(schema, byId, found);
+        }
+      } else referencedSchemas(value, byId, found);
+    }
+  }
+  return found;
 }
 
 function issuesOf(errors: ErrorObject[] | null | undefined, prefix: string): ValidationIssue[] {
@@ -130,8 +167,15 @@ export class Contracts {
       components: { schemas: Record<string, object>; responses: Record<string, { content?: Record<string, { schema: object }> }> };
     };
     const tools = JSON.parse(readFileSync(join(dir, "car-mcp-tools.json"), "utf8")) as { tools: ToolDefinition[] };
-    return new Contracts(openapi, tools.tools);
+    const files: SchemaFiles = new Map();
+    for (const file of readdirSync(join(dir, "schemas")).filter((f) => f.endsWith(".schema.json")).sort()) {
+      files.set(file, JSON.parse(readFileSync(join(dir, "schemas", file), "utf8")));
+    }
+    return new Contracts(openapi, tools.tools, files);
   }
+
+  /** The specification's schemas by $id. */
+  private readonly specSchemas = new Map<string, Record<string, unknown>>();
 
   private constructor(
     openapi: {
@@ -139,7 +183,9 @@ export class Contracts {
       components: { schemas: Record<string, object>; responses: Record<string, { content?: Record<string, { schema: object }> }> };
     },
     tools: ToolDefinition[],
+    private readonly files: SchemaFiles,
   ) {
+    for (const schema of files.values()) this.specSchemas.set(schema.$id, schema);
     const makeAjv = (lenient: boolean) => {
       const ajv = new Ajv2020({
         allErrors: true,
@@ -154,7 +200,8 @@ export class Contracts {
       addFormats(ajv);
       // The OpenAPI document is registered whole so references resolve; these are its non-schema keywords.
       ajv.addVocabulary(["openapi", "info", "servers", "tags", "paths", "components", "security"]);
-      ajv.addSchema(anchorRefs({ $id: OPENAPI_ID, components: { schemas: openapi.components.schemas } }));
+      for (const schema of this.files.values()) ajv.addSchema(schema);
+      ajv.addSchema(anchorRefs({ $id: OPENAPI_ID, components: { schemas: openapi.components.schemas } }, this.files));
       return ajv;
     };
     this.strict = makeAjv(false);
@@ -167,7 +214,9 @@ export class Contracts {
         this.operations.set(raw.operationId, this.toOperation(path, method, raw, openapi.components.responses));
       }
     }
-    for (const tool of tools) this.tools.set(tool.name, tool);
+    for (const tool of tools) {
+      this.tools.set(tool.name, { ...tool, inputSchema: anchorRefs(tool.inputSchema, files), outputSchema: anchorRefs(tool.outputSchema, files) });
+    }
   }
 
   private toOperation(
@@ -184,7 +233,7 @@ export class Contracts {
       const resolved = "$ref" in response ? sharedResponses[response.$ref.split("/").pop() ?? ""] : response;
       const content = resolved?.content;
       const schema = content ? Object.values(content)[0]?.schema : undefined;
-      responses[status] = schema ? anchorRefs(schema) : undefined;
+      responses[status] = schema ? anchorRefs(schema, this.files) : undefined;
     }
     const body = raw.requestBody;
     return {
@@ -198,10 +247,10 @@ export class Contracts {
         name: p.name,
         in: p.in as ParameterLocation,
         required: Boolean(p.required),
-        schema: anchorRefs(p.schema),
+        schema: anchorRefs(p.schema, this.files),
       })),
       requestBody: body
-        ? { required: Boolean(body.required), schema: anchorRefs(Object.values(body.content)[0]?.schema ?? {}) }
+        ? { required: Boolean(body.required), schema: anchorRefs(Object.values(body.content)[0]?.schema ?? {}, this.files) }
         : undefined,
       responses,
     };
@@ -225,6 +274,32 @@ export class Contracts {
 
   allTools(): ToolDefinition[] {
     return [...this.tools.values()];
+  }
+
+  /**
+   * A tool as tools/list gives it to clients: each schema made self-contained, with the specification schemas it
+   * refers to embedded under $defs by their own $id (JSON Schema 2020-12 compound documents), so a client resolves
+   * every reference without fetching anything.
+   */
+  publishedTool(name: string): ToolDefinition {
+    const tool = this.tool(name);
+    return { ...tool, inputSchema: this.selfContained(tool.inputSchema), outputSchema: this.selfContained(tool.outputSchema) };
+  }
+
+  /** The identifiers of the specification schemas this registry supports (CAR section 22). */
+  schemaIds(): string[] {
+    return [...this.specSchemas.keys()].sort();
+  }
+
+  /** Checks a value against one of the specification's schemas, by $id (optionally with a #fragment). */
+  specValidator(id: string): Validator {
+    return this.cached(`spec:${id}`, () => wrap(this.strict.compile({ $ref: id })));
+  }
+
+  private selfContained(schema: object): object {
+    const embedded = referencedSchemas(schema, this.specSchemas);
+    const $defs = Object.fromEntries([...embedded].map(([id, s]) => [id.split("/").slice(-2).join("-").replace(/\.schema\.json$/, ""), s]));
+    return { type: "object", ...schema, ...(embedded.size ? { $defs } : {}) };
   }
 
   /**
@@ -285,6 +360,7 @@ export class Contracts {
     if (!this.toolInputAjv) {
       this.toolInputAjv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false, strictTypes: false, allowUnionTypes: true, useDefaults: true });
       addFormats(this.toolInputAjv);
+      for (const schema of this.files.values()) this.toolInputAjv.addSchema(schema);
     }
     return this.toolInputAjv;
   }

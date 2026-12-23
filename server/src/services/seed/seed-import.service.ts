@@ -1,4 +1,5 @@
-import type { CadInput, Status, Visibility as VisibilitySetting } from "../../lib/contract-types.js";
+import { DeclaredCad } from "../../lib/cad/declared-cad.js";
+import type { Cad, Status, Visibility as VisibilitySetting } from "../../lib/contract-types.js";
 import type { Contracts } from "../../lib/contracts.js";
 import { changedFields } from "../../lib/cad-diff.js";
 import { ChecksFailedError, type CheckResult } from "../../lib/errors.js";
@@ -12,17 +13,20 @@ import { NamespaceChallenge } from "../namespaces/namespace-challenge.js";
 /** N8: the largest CAD the registry accepts. */
 export const MAX_CAD_BYTES = 256 * 1024;
 
-/** One authority to import: its CAD as the publisher wrote it, and the registry's own settings for it. */
+/** A CAD as its publisher declares it: without the fields only the registry writes. */
+export type DeclaredCadInput = Omit<Cad, "version" | "status" | "verification" | "createdAt" | "updatedAt">;
+
+/** One authority to import: its CAD as the publisher declared it, and the registry's own settings for it. */
 export interface SeedAuthority {
-  cad: CadInput;
-  status?: Pick<Status, "registration" | "operation" | "reason" | "replacedBy">;
+  cad: DeclaredCadInput;
+  status?: Pick<Status, "registration" | "operation" | "statusDescription" | "replacedBy">;
   visibility?: VisibilitySetting;
 }
 
 export interface SeedDomain {
   id: string;
   name: string;
-  description?: string;
+  description: string;
 }
 
 export type SeedOutcome = "created" | "updated" | "unchanged";
@@ -66,7 +70,12 @@ export class SeedImportService extends BaseService {
     const visibility = entry.visibility ?? { level: "public" };
     const level = visibility.level === "signed-in" ? "signed_in" : visibility.level;
     const groups = visibility.level === "groups" ? (visibility.groups ?? []) : [];
-    const statusChange = { registration: status.registration, operation: status.operation, statusReason: status.reason ?? null, replacedBy: status.replacedBy ?? null };
+    const statusChange = {
+      registration: status.registration,
+      operation: status.operation,
+      statusReason: status.statusDescription ?? null,
+      replacedBy: status.replacedBy ?? null,
+    };
     const namespace = cad.authorityId.split(":")[2] ?? "";
 
     const existing = await this.repos.authorities.find(cad.authorityId);
@@ -114,8 +123,12 @@ export class SeedImportService extends BaseService {
 
   private check(entry: SeedAuthority): void {
     const failures: CheckResult[] = [];
-    const cad = this.contracts.schemaValidator("CadInput")(entry.cad);
-    if (!cad.ok) failures.push(...cad.issues.map((i) => ({ check: "schema" as const, passed: false, path: `/cad${i.path}`, message: i.message })));
+    const issues = DeclaredCad.check(this.contracts, entry.cad);
+    failures.push(...issues.map((i) => ({ check: "schema" as const, passed: false, path: `/cad${i.path}`, message: i.message })));
+    // Decision 16: the specification accepts any URI; this registry registers urn:car:<namespace>:<name> only.
+    if (!this.contracts.schemaValidator("AuthorityId")(entry.cad?.authorityId).ok) {
+      failures.push({ check: "identifier", passed: false, path: "/cad/authorityId", message: "must have the form urn:car:<namespace>:<name>" });
+    }
     if (Buffer.byteLength(JSON.stringify(entry.cad), "utf8") > MAX_CAD_BYTES) {
       failures.push({ check: "schema", passed: false, path: "/cad", message: `is larger than ${MAX_CAD_BYTES / 1024} KB` });
     }

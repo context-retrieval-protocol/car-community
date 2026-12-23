@@ -4,7 +4,6 @@ import type {
   EndpointCheck,
   McpEndpoint,
   OperationStatus,
-  Origin,
   VersionEntry,
   RegistrationStatus,
   VerificationClaim,
@@ -19,7 +18,9 @@ export interface Labelled {
 }
 
 export const REGISTRATION: Record<RegistrationStatus, Labelled> = {
+  pending: { label: "Pending", tone: "neutral" },
   active: { label: "Active", tone: "good" },
+  suspended: { label: "Suspended", tone: "error" },
   deprecated: { label: "Deprecated", tone: "attention" },
   withdrawn: { label: "Withdrawn", tone: "neutral" },
 };
@@ -27,7 +28,21 @@ export const REGISTRATION: Record<RegistrationStatus, Labelled> = {
 export const OPERATION: Record<OperationStatus, Labelled> = {
   available: { label: "Available", tone: "good" },
   unavailable: { label: "Unavailable", tone: "attention" },
+  degraded: { label: "Degraded", tone: "attention" },
+  unknown: { label: "Unknown", tone: "neutral" },
 };
+
+/** The canonical CRP capabilities (CAR 24), in the order the semantic model tab lists them. */
+export const CAPABILITY: Record<string, string> = {
+  "urn:crp:capability:context-resolution": "Context resolution",
+  "urn:crp:capability:context-lenses": "Lenses, checklists and controls",
+  "urn:crp:capability:context-graph": "Context graphs",
+  "urn:crp:capability:context-intent": "Intent",
+};
+
+export function capability(id: string): string {
+  return CAPABILITY[id] ?? id;
+}
 
 export const CHECK_RESULT: Record<EndpointCheck["result"], Labelled> = {
   reachable: { label: "Reachable", tone: "good" },
@@ -56,6 +71,9 @@ const DEFINITION_CATEGORY: Record<string, string> = {
   "resource-type": "Resource types",
   "relationship-type": "Relationship types",
   capability: "Capabilities",
+  schema: "Schemas",
+  vocabulary: "Vocabularies",
+  extension: "Extensions",
 };
 
 export function definitionCategory(category: string): string {
@@ -75,16 +93,16 @@ export function transport(value: McpEndpoint["transport"]): string {
   return TRANSPORT[value] ?? value;
 }
 
-export function signIn(authentication: McpEndpoint["authentication"]): { method: string; scopes: string[] } {
-  const scopes = authentication.scopes ?? [];
-  switch (authentication.type) {
-    case "oauth2":
-      return { method: "OAuth 2.1", scopes };
-    case "mtls":
-      return { method: "Mutual TLS", scopes };
-    default:
-      return { method: "None", scopes };
-  }
+const SCHEME: Record<string, string> = { oauth2: "OAuth 2.1", mtls: "Mutual TLS" };
+
+/** How to authenticate at an endpoint, and what else it asks of a connection. */
+export function signIn(endpoint: Pick<McpEndpoint, "authentication" | "connectionRequirements">): { method: string; requirements: string[] } {
+  const auth = endpoint.authentication;
+  const requirements = endpoint.connectionRequirements ?? [];
+  if (!auth) return { method: "Not stated", requirements };
+  if (auth.required === false) return { method: "None", requirements };
+  const schemes = (auth.schemes ?? []).map((scheme) => SCHEME[scheme] ?? scheme);
+  return { method: schemes.length ? schemes.join(" or ") : "Required", requirements };
 }
 
 export function visibility(value: Visibility | undefined): string {
@@ -98,8 +116,10 @@ export function visibility(value: Visibility | undefined): string {
   }
 }
 
-export function origin(value: Origin): string {
-  return value.type === "direct" ? "Registered here directly" : `Copied from ${value.registry}`;
+/** Where an answer came from: this registry (registryId), or the one an aggregated record was copied from. */
+export function origin(sourceRegistry: string, registryId: string | undefined): string {
+  if (registryId === undefined) return sourceRegistry;
+  return sourceRegistry === registryId ? "Registered here directly" : `Copied from ${sourceRegistry}`;
 }
 
 const CAD_FIELD: Record<string, string> = {
@@ -108,6 +128,7 @@ const CAD_FIELD: Record<string, string> = {
   domains: "domains",
   scope: "scope",
   semanticModel: "semantic model",
+  capabilities: "capabilities",
   mcpEndpoints: "endpoints",
   protocolSupport: "protocol versions",
   publisher: "publisher",

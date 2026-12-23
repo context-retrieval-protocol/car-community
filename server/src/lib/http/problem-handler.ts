@@ -39,7 +39,7 @@ export function problemHandler(options: { resourceMetadataUrl?: string } = {}): 
       .status(known.status)
       .set(headers)
       .type("application/problem+json")
-      .send(JSON.stringify(known.toProblem()));
+      .send(JSON.stringify(known.toProblem(req.context?.requestId)));
   };
 }
 

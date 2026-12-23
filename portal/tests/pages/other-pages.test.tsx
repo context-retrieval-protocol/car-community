@@ -8,12 +8,13 @@ import { renderRoute } from "../support/render";
 
 describe("Domains page", () => {
   it("lists each domain with the number of authorities linked to the filtered directory", async () => {
-    renderRoute("/domains", new FakeRegistry().on(/^\/v1\/domains$/, page([domain(), domain({ id: "data", name: "Data", description: undefined, authorityCount: 1 })])));
+    renderRoute("/domains", new FakeRegistry().on(/^\/v1\/domains$/, page([domain(), domain({ id: "urn:car:domain:data", name: "Data", description: "Data governance, ownership and quality", authorityCount: 1 })])));
     const rows = within(await screen.findByRole("table", { name: "Domains" })).getAllByRole("row").slice(1);
     expect(rows[0]).toHaveTextContent("Architecture");
     expect(rows[0]).toHaveTextContent("Architecture decisions, principles and standards");
-    expect(within(rows[0]!).getByRole("link", { name: "2 authorities in Architecture" })).toHaveAttribute("href", "/?domain=architecture");
-    expect(rows[1]).toHaveTextContent("No description");
+    expect(within(rows[0]!).getByRole("link", { name: "2 authorities in Architecture" })).toHaveAttribute("href", "/?domain=urn%3Acar%3Adomain%3Aarchitecture");
+    expect(rows[0]).toHaveTextContent("urn:car:domain:architecture");
+    expect(rows[1]).toHaveTextContent("Data governance, ownership and quality");
     expect(screen.getByText("2 domains. Complete result.")).toBeInTheDocument();
     expect(document.title).toBe("Domains · Context Authority Registry");
   });

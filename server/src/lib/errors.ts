@@ -1,6 +1,7 @@
 /**
  * Every failure the registry reports is a RegistryError, sent as RFC 9457 problem details (the Problem schema in
- * contracts/car-openapi.yaml). Services throw these; nothing else decides status codes.
+ * contracts/car-openapi.yaml) over REST and as the CAR error object (contracts/schemas/error.schema.json) from the
+ * MCP tools. Services throw these; nothing else decides status codes or error codes.
  */
 
 /** One failed check, in the CheckResult shape the contract uses inside Problem.errors. */
@@ -11,14 +12,57 @@ export interface CheckResult {
   message?: string;
 }
 
+/** The CAR error codes (CAR 13.9.6). */
+export type CarErrorCode =
+  | "invalid-request"
+  | "invalid-cad"
+  | "authority-not-found"
+  | "registration-conflict"
+  | "version-conflict"
+  | "publisher-unauthorized"
+  | "operation-not-supported"
+  | "registry-unavailable"
+  | "internal-error";
+
+/** The CAR error object, as the MCP tools return it. */
+export interface CarError {
+  code: CarErrorCode;
+  message: string;
+  retryable: boolean;
+  details?: string[];
+  correlationId?: string;
+}
+
 export interface Problem {
   type: string;
   title: string;
   status: number;
   detail?: string;
   code?: string;
+  carCode: CarErrorCode;
+  retryable: boolean;
+  correlationId?: string;
   errors?: CheckResult[];
 }
+
+/**
+ * The CAR error code for each status. The specification has no code for a caller who is not signed in or may not
+ * read a private registry, so 401 and 403 use publisher-unauthorized (raised with the specification's author).
+ */
+const CAR_CODES: Record<number, CarErrorCode> = {
+  400: "invalid-request",
+  401: "publisher-unauthorized",
+  403: "publisher-unauthorized",
+  404: "authority-not-found",
+  409: "registration-conflict",
+  412: "version-conflict",
+  422: "invalid-cad",
+  429: "registry-unavailable",
+  500: "internal-error",
+};
+
+/** Only a temporary failure is worth repeating unchanged. */
+const RETRYABLE = new Set([429, 503]);
 
 const TYPE_BASE = "https://contextretrievalprotocol.io/car/problems/";
 
@@ -39,11 +83,36 @@ export abstract class RegistryError extends Error {
     this.headers = options.headers ?? {};
   }
 
-  toProblem(): Problem {
-    const problem: Problem = { type: TYPE_BASE + this.code, title: this.title, status: this.status, code: this.code };
+  get carCode(): CarErrorCode {
+    return CAR_CODES[this.status] ?? (this.status >= 500 ? "registry-unavailable" : "invalid-request");
+  }
+
+  get retryable(): boolean {
+    return RETRYABLE.has(this.status);
+  }
+
+  toProblem(correlationId?: string): Problem {
+    const problem: Problem = {
+      type: TYPE_BASE + this.code,
+      title: this.title,
+      status: this.status,
+      code: this.code,
+      carCode: this.carCode,
+      retryable: this.retryable,
+    };
     if (this.message && this.message !== this.code) problem.detail = this.message;
+    if (correlationId) problem.correlationId = correlationId;
     if (this.errors?.length) problem.errors = this.errors;
     return problem;
+  }
+
+  /** The CAR error object: each failed check becomes one detail line. */
+  toCarError(correlationId?: string): CarError {
+    const error: CarError = { code: this.carCode, message: this.message && this.message !== this.code ? this.message : this.title, retryable: this.retryable };
+    const details = (this.errors ?? []).map((e) => [e.path, e.message].filter(Boolean).join(": ") || e.check);
+    if (details.length) error.details = details;
+    if (correlationId) error.correlationId = correlationId;
+    return error;
   }
 }
 

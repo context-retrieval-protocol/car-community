@@ -49,7 +49,7 @@ test("the read journey", async ({ page, isPhone, consoleGuard }) => {
     await expect(page.getByRole("heading", { level: 1, name: "Domains" })).toBeVisible();
     await expectAccessible(page);
     await page.getByRole("link", { name: /in Architecture$/ }).click();
-    await expect(page).toHaveURL(/\?domain=architecture/);
+    await expect(page).toHaveURL(/\?domain=urn%3Acar%3Adomain%3Aarchitecture/);
     await expect(page.getByRole("link", { name: "Enterprise Architecture Authority" }).first()).toBeVisible();
   });
 
@@ -72,7 +72,7 @@ test("the read journey", async ({ page, isPhone, consoleGuard }) => {
     }
     await page.getByRole("link", { name: "Legacy Integration Authority" }).first().click();
     await expect(page.getByRole("heading", { level: 2, name: /^Withdrawn on / })).toBeVisible();
-    await expect(page.getByText("Removed on withdrawal")).toBeVisible();
+    await expect(page.getByText("No longer offered for connection")).toBeVisible();
     await expect(page.getByText(LEGACY).first()).toBeVisible();
     await expectAccessible(page);
   });

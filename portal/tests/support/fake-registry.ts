@@ -1,6 +1,7 @@
 /** A stand-in for the registry's REST API and sign-in: answers by method and path, and records every request the portal made. */
 
 import type { Role } from "@/lib/roles";
+import { authorityPage, registryInfo } from "./fixtures";
 
 export interface Answer {
   status?: number;
@@ -23,6 +24,7 @@ export class FakeRegistry {
   /** Starts as a registry without an identity provider: everyone reads anonymously. */
   constructor() {
     this.on(/^\/auth\/session$/, { body: { signInAvailable: false, signedIn: false } });
+    this.on(/^\/v1\/registry$/, { body: registryInfo() });
   }
 
   /** Answers GETs whose path matches; a later answer for the same path wins. */
@@ -75,3 +77,6 @@ export class FakeRegistry {
 export const page = <T>(items: T[], extra: { nextCursor?: string; completeness?: "complete" | "partial"; total?: number } = {}) => ({
   body: { items, completeness: extra.completeness ?? "complete", total: extra.total ?? items.length, ...(extra.nextCursor ? { nextCursor: extra.nextCursor } : {}) },
 });
+
+/** listAuthorities' answer: the specification's discovery response, with the total. */
+export const authorities = (results: Parameters<typeof authorityPage>[0], extra: Parameters<typeof authorityPage>[1] = {}) => ({ body: authorityPage(results, extra) });
