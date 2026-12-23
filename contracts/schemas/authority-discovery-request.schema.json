@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/authority-discovery-request.schema.json",
+  "title": "CAR Authority Discovery Request",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "authorityIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true
+    },
+    "domains": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true
+    },
+    "resourceTypeIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true,
+      "description": "Identifiers used as discovery criteria. Definitions remain hosted by the relevant Context Authorities."
+    },
+    "relationshipTypeIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true
+    },
+    "capabilityIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true
+    },
+    "textQuery": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "protocolRequirements": {
+      "$ref": "#/$defs/protocolRequirements"
+    },
+    "registrationStatuses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "active",
+          "suspended",
+          "deprecated",
+          "withdrawn"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "verificationStates": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "not-verified",
+          "pending",
+          "verified",
+          "rejected",
+          "expired"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "page": {
+      "$ref": "#/$defs/pageRequest"
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "authorityIds"
+      ]
+    },
+    {
+      "required": [
+        "domains"
+      ]
+    },
+    {
+      "required": [
+        "resourceTypeIds"
+      ]
+    },
+    {
+      "required": [
+        "relationshipTypeIds"
+      ]
+    },
+    {
+      "required": [
+        "capabilityIds"
+      ]
+    },
+    {
+      "required": [
+        "textQuery"
+      ]
+    }
+  ],
+  "$defs": {
+    "protocolRequirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mcp": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "crp": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "pageRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pageSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      }
+    }
+  }
+}

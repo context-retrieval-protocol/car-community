@@ -10,7 +10,8 @@ const container = testContainer(db);
 const app = testApp(container);
 const reader = as({ role: "reader" });
 
-const names = (body: { items: { name: string }[] }) => body.items.map((i) => i.name);
+const names = (body: { results: { cad: { name: string } }[] }) => body.results.map((r) => r.cad.name);
+const domain = (name: string) => `urn:car:domain:${name}`;
 
 beforeAll(async () => {
   await resetRegistry(db, { anonymousDiscovery: true });
@@ -19,12 +20,12 @@ beforeAll(async () => {
 afterAll(() => container.close());
 
 describe("GET /v1/authorities (listAuthorities)", () => {
-  it("lists active and deprecated authorities visible to anyone, by name, saying it is complete (F2, F3, F4)", async () => {
+  it("lists active and deprecated authorities visible to anyone, by name, saying there is no more (F2, F3, F4)", async () => {
     const res = await request(app).get("/v1/authorities");
     expectContract(res, "listAuthorities", 200);
     expect(names(res.body)).toEqual(["Data Governance Authority", "Enterprise Architecture Authority", "Security Policy Authority"]);
-    expect(res.body).toMatchObject({ completeness: "complete", total: 3 });
-    expect(res.body.nextCursor).toBeUndefined();
+    expect(res.body).toMatchObject({ page: { pageSize: 25, hasMore: false }, total: 3 });
+    expect(res.body.page.nextCursor).toBeUndefined();
   });
 
   it("returns withdrawn authorities only when asked (F2)", async () => {
@@ -56,26 +57,37 @@ describe("GET /v1/authorities (listAuthorities)", () => {
     expect(names(acme.body)).not.toContain("Payments Rules Authority");
   });
 
-  it("searches text in name, description, scope and definition index, and says which fields matched", async () => {
+  it("searches text in name, description, scope and the definition index extension", async () => {
     const res = await request(app).get("/v1/authorities").query({ q: "decision" });
     expectContract(res, "listAuthorities", 200);
     expect(names(res.body)).toEqual(["Enterprise Architecture Authority"]);
-    expect(res.body.items[0].matchedOn).toEqual(["description", "scope", "semanticModel.index"]);
+    // "Supersedes" is only in the car:definitionIndex extension.
+    const indexed = await request(app).get("/v1/authorities").query({ q: "supersedes" });
+    expect(names(indexed.body)).toEqual(["Enterprise Architecture Authority"]);
   });
 
   it("finds nothing for text no authority contains, and says the empty result is complete", async () => {
     const res = await request(app).get("/v1/authorities").query({ q: "spaceship" });
     expectContract(res, "listAuthorities", 200);
-    expect(res.body).toEqual({ items: [], completeness: "complete", total: 0 });
+    expect(res.body).toEqual({ results: [], page: { pageSize: 25, hasMore: false }, total: 0 });
   });
 
   it.each([
-    ["domain", { domain: "security" }, ["Security Policy Authority"]],
+    ["domain", { domain: domain("security") }, ["Security Policy Authority"]],
+    ["any of two domains", { domain: [domain("security"), domain("data")] }, ["Data Governance Authority", "Security Policy Authority"]],
     ["identifier", { authorityId: "urn:car:acme.example:architecture" }, ["Enterprise Architecture Authority"]],
+    ["resource type", { resourceType: "urn:car:acme.example:security:acme.security-policy" }, ["Security Policy Authority"]],
+    ["relationship type", { relationshipType: "urn:car:acme.example:architecture:acme.supersedes" }, ["Enterprise Architecture Authority"]],
+    ["supported capability", { capability: "urn:crp:capability:context-graph" }, ["Data Governance Authority", "Enterprise Architecture Authority"]],
+    ["capability declared unsupported", { capability: "urn:crp:capability:context-intent" }, ["Enterprise Architecture Authority"]],
+    ["two criteria, both required", { domain: domain("architecture"), capability: "urn:crp:capability:context-lenses" }, ["Enterprise Architecture Authority"]],
+    ["verification state", { verification: "not-verified" }, ["Data Governance Authority", "Enterprise Architecture Authority", "Security Policy Authority"]],
+    ["a verification state never recorded", { verification: "rejected" }, []],
     ["MCP version", { mcpVersion: "2025-11-25" }, ["Data Governance Authority", "Enterprise Architecture Authority", "Security Policy Authority"]],
     ["CRP version", { crpVersion: "0.1" }, ["Data Governance Authority", "Enterprise Architecture Authority", "Security Policy Authority"]],
     ["CRP version not offered", { crpVersion: "9.9" }, []],
     ["availability", { operation: "unavailable" }, ["Data Governance Authority"]],
+    ["registration state", { registration: "deprecated" }, ["Security Policy Authority"]],
     ["definition category", { definitionCategory: "capability" }, ["Enterprise Architecture Authority"]],
   ])("filters by %s (F1)", async (_name, query, expected) => {
     const res = await request(app).get("/v1/authorities").query(query);
@@ -84,7 +96,7 @@ describe("GET /v1/authorities (listAuthorities)", () => {
   });
 
   it("combines filters with visibility: a signed-in reader finds the signed-in authority by domain", async () => {
-    const res = await request(app).get("/v1/authorities").query({ domain: "security", definitionCategory: "relationship-type" }).set(AS, reader);
+    const res = await request(app).get("/v1/authorities").query({ domain: domain("security"), definitionCategory: "relationship-type" }).set(AS, reader);
     expect(names(res.body)).toEqual(["Platform Security Authority"]);
   });
 
@@ -102,20 +114,24 @@ describe("GET /v1/authorities (listAuthorities)", () => {
       const res = await request(app).get("/v1/authorities").query({ verifiedClaim: "publisher-identity" });
       expectContract(res, "listAuthorities", 200);
       expect(names(res.body)).toEqual(["Enterprise Architecture Authority"]);
-      expect(res.body.items[0].verifiedClaims).toEqual(["publisher-identity"]);
+      expect(res.body.results[0].cad.verification).toMatchObject({ state: "verified", verifiedClaims: ["publisher-identity"], verifierId: "registry.test" });
       const none = await request(app).get("/v1/authorities").query({ verifiedClaim: "endpoint-control" });
-      expect(none.body.items).toEqual([]);
+      expect(none.body.results).toEqual([]);
+      const verified = await request(app).get("/v1/authorities").query({ verification: "verified" });
+      expect(names(verified.body)).toEqual(["Enterprise Architecture Authority"]);
     } finally {
       await db.verification.deleteMany();
     }
   });
 
-  it("links every summary to its full CAD", async () => {
+  it("returns each match as its complete CAD, naming this registry as the source (CAR 13.9.2)", async () => {
     const res = await request(app).get("/v1/authorities").query({ authorityId: "urn:car:acme.example:architecture" });
-    expect(res.body.items[0].cadRef).toBe("https://registry.test/v1/authorities/urn%3Acar%3Aacme.example%3Aarchitecture");
+    expect(res.body.results[0]).toMatchObject({ authorityId: "urn:car:acme.example:architecture", representation: "complete", sourceRegistry: "https://registry.test" });
+    expect(Date.parse(res.body.results[0].retrievedAt)).not.toBeNaN();
+    expect(res.body.results[0].cad).toMatchObject({ version: "1", status: { registration: "active", operation: "available" } });
   });
 
-  it.each(["name", "-lastUpdated"])("pages with a cursor, sorted by %s, until complete (F4)", async (sort) => {
+  it.each(["name", "-updatedAt"])("pages with a cursor, sorted by %s, until complete (F4)", async (sort) => {
     const all = await request(app).get("/v1/authorities").query({ sort, registration: ["active", "deprecated", "withdrawn"] }).set(AS, as({ role: "reviewer" }));
     const seen: string[] = [];
     let cursor: string | undefined;
@@ -127,12 +143,13 @@ describe("GET /v1/authorities (listAuthorities)", () => {
       expectContract(res, "listAuthorities", 200);
       seen.push(...names(res.body));
       expect(res.body.total).toBe(6);
-      if (res.body.completeness === "complete") {
-        expect(res.body.nextCursor).toBeUndefined();
+      expect(res.body.page.pageSize).toBe(2);
+      if (!res.body.page.hasMore) {
+        expect(res.body.page.nextCursor).toBeUndefined();
         break;
       }
-      expect(res.body.nextCursor).toEqual(expect.any(String));
-      cursor = res.body.nextCursor;
+      expect(res.body.page.nextCursor).toEqual(expect.any(String));
+      cursor = res.body.page.nextCursor;
     }
     expect(seen).toEqual(names(all.body));
     expect(seen).toHaveLength(6);
@@ -140,15 +157,26 @@ describe("GET /v1/authorities (listAuthorities)", () => {
 
   it("orders by last change, newest first, when asked", async () => {
     await db.authority.update({ where: { authorityId: "urn:car:acme.example:security" }, data: { updatedAt: new Date(Date.now() + 60_000) } });
-    const res = await request(app).get("/v1/authorities").query({ sort: "-lastUpdated" });
+    const res = await request(app).get("/v1/authorities").query({ sort: "-updatedAt" });
     expect(names(res.body)[0]).toBe("Security Policy Authority");
   });
 
   it("refuses a cursor from a different query", async () => {
     const first = await request(app).get("/v1/authorities").query({ limit: 1 });
-    const res = await request(app).get("/v1/authorities").query({ limit: 1, domain: "data", cursor: first.body.nextCursor });
+    const res = await request(app).get("/v1/authorities").query({ limit: 1, domain: domain("data"), cursor: first.body.page.nextCursor });
     expectContract(res, "listAuthorities", 400);
     expect(res.body.code).toBe("invalid-cursor");
+  });
+
+  it("refuses criteria the specification would refuse: identifiers that are not URIs", async () => {
+    const res = await request(app).get("/v1/authorities").query({ domain: "security" });
+    expectContract(res, "listAuthorities", 400);
+    expect(res.body).toMatchObject({ carCode: "invalid-request", errors: [{ path: "/query/domain/0" }] });
+  });
+
+  it("takes page sizes up to the specification's 200, and no more", async () => {
+    expect((await request(app).get("/v1/authorities").query({ limit: 200 })).status).toBe(200);
+    expect((await request(app).get("/v1/authorities").query({ limit: 201 })).status).toBe(400);
   });
 
   it("refuses a forged cursor", async () => {

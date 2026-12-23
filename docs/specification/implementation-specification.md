@@ -1,6 +1,6 @@
 # Context Authority Registry: implementation specification
 
-Version 1 is one service and one database. It lets publishers register Context Authorities, lets people browse them in a portal, and lets agents discover them through four read-only MCP tools. It implements [CAR Working Draft 0.3](https://github.com/context-retrieval-protocol/car-specification). The interfaces are in [api.md](api.md) and the contract files in [`contracts/`](../../contracts/).
+Version 1 is one service and one database. It lets publishers register Context Authorities, lets people browse them in a portal, and lets agents discover them through four read-only MCP tools. It implements the [CAR specification](https://claude.ai/artifact/SahgnYeytaaCGc11rqkCtM) of 2026-12-23 and its JSON Schemas (version 0.10). The interfaces are in [api.md](api.md) and the contract files in [`contracts/`](../../contracts/).
 
 > **Agreed changes since this specification was written (2026-12-21):** the service uses Express rather than Fastify, following the route, validator, controller and service layering described in [DEVELOPING.md](../../DEVELOPING.md); database access uses Prisma. Everything else stands as written.
 

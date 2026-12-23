@@ -50,7 +50,6 @@ services:
     command: ["node", "dist/scripts/seed-examples.js"]
     environment:
       DATABASE_URL: postgresql://car_service:car_service@postgres:5432/car
-      REGISTRY_ID: localhost
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -62,7 +61,6 @@ services:
     environment:
       DATABASE_URL: postgresql://car_service:car_service@postgres:5432/car
       PUBLIC_URL: http://localhost:8480
-      REGISTRY_ID: localhost
     ports:
       - "8480:8480"
     depends_on:

@@ -1,13 +1,49 @@
-import type { AuthorityPage, AuthoritySearch, Cad, EndpointList, PageRequest, VersionPage } from "../../lib/contract-types.js";
+import type {
+  AuthorityDescription,
+  AuthorityPage,
+  AuthoritySearch,
+  EndpointList,
+  PageRequest,
+  VersionPage,
+} from "../../lib/contract-types.js";
 import { Cursor, toPage } from "../../lib/cursor.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../lib/errors.js";
 import type { RequestContext } from "../../lib/request-context.js";
-import { AuthorityRepository, type AuthorityFilter, type AuthorityRow, type RegistrationStatus } from "../../repositories/authority.repository.js";
+import {
+  AuthorityRepository,
+  type AuthorityFilter,
+  type AuthorityRow,
+  type OperationStatus,
+  type RegistrationStatus,
+  type VerificationState,
+} from "../../repositories/authority.repository.js";
 import { BaseService, type ServiceDependencies } from "../base.service.js";
+import { Visibility } from "../visibility.js";
 import type { CadPresenter } from "./cad-presenter.js";
 
+/** F2: active and deprecated unless the caller asks for others. */
 const DEFAULT_REGISTRATION: RegistrationStatus[] = ["active", "deprecated"];
 const VERSION = /^[1-9][0-9]*$/;
+
+/** A search in the specification's terms (CAR 13.9.1); REST and MCP both reduce to it. */
+export interface DiscoveryQuery {
+  textQuery?: string;
+  authorityIds?: string[];
+  domains?: string[];
+  resourceTypeIds?: string[];
+  relationshipTypeIds?: string[];
+  capabilityIds?: string[];
+  protocolRequirements?: { mcp?: string[]; crp?: string[] };
+  registrationStatuses?: RegistrationStatus[];
+  verificationStates?: VerificationState[];
+  /** REST-only criteria. */
+  operation?: OperationStatus[];
+  definitionCategory?: string;
+  verifiedClaim?: string;
+  sort: "name" | "-updatedAt";
+  pageSize: number;
+  cursor?: string;
+}
 
 /** Discovery of authorities (F1 to F6). REST and MCP both call this service, so their answers agree (F8). */
 export class AuthorityService extends BaseService {
@@ -19,32 +55,73 @@ export class AuthorityService extends BaseService {
     super(deps);
   }
 
-  /** Finds authorities. Sorted by name unless asked otherwise, never ranked (F3); always says whether it is complete (F4). */
-  async list(ctx: RequestContext, search: AuthoritySearch): Promise<AuthorityPage> {
-    const { limit, cursor, sort, ...rest } = search;
-    const filter: AuthorityFilter = {
-      ...rest,
-      query: rest.q,
-      // Active and deprecated unless the caller asks for others (F2).
-      registration: rest.registration?.length ? [...new Set(rest.registration)] : DEFAULT_REGISTRATION,
+  /** The REST query in the specification's terms. */
+  static fromRest(search: AuthoritySearch): DiscoveryQuery {
+    return {
+      textQuery: search.q,
+      authorityIds: search.authorityId,
+      domains: search.domain,
+      resourceTypeIds: search.resourceType,
+      relationshipTypeIds: search.relationshipType,
+      capabilityIds: search.capability,
+      protocolRequirements: { mcp: search.mcpVersion, crp: search.crpVersion },
+      registrationStatuses: search.registration,
+      verificationStates: search.verification,
+      operation: search.operation,
+      definitionCategory: search.definitionCategory,
+      verifiedClaim: search.verifiedClaim,
+      sort: search.sort,
+      pageSize: search.limit,
+      cursor: search.cursor,
     };
-    const queryKey = Cursor.queryKey({ ...filter, sort });
-    const after = cursor ? Cursor.decode(cursor, queryKey) : undefined;
-    const scope = this.scope(ctx);
-    const [rows, total] = await Promise.all([this.authorities.search(filter, scope, sort, limit, after), this.authorities.count(filter, scope)]);
-    const verifications = await this.authorities.verifications(rows.map((r) => r.ref));
-    return toPage(rows, limit, {
-      queryKey,
-      keyOf: (row) => AuthorityRepository.sortKey(row, sort),
-      map: (row) => this.presenter.summary(row, verifications.get(row.ref) ?? []),
-      total,
-    });
   }
 
-  /** One full CAD, current or by version, for exactly the identifier asked; never another authority (F5). */
-  async get(ctx: RequestContext, authorityId: string, version?: string): Promise<{ cad: Cad; etag: string }> {
+  /**
+   * Finds authorities. Sorted by name unless asked otherwise, never ranked (F3, CAR 13.5). Every match in the window is
+   * returned; hasMore says whether there are more (F4, CAR 13.8). Pages follow the sort order, not a snapshot: an
+   * authority published between two pages appears in a later page if it sorts after the cursor.
+   */
+  async list(ctx: RequestContext, query: DiscoveryQuery): Promise<AuthorityPage> {
+    const { sort, pageSize, cursor } = query;
+    const filter: AuthorityFilter = {
+      query: query.textQuery,
+      authorityIds: unique(query.authorityIds),
+      domains: unique(query.domains),
+      resourceTypeIds: unique(query.resourceTypeIds),
+      relationshipTypeIds: unique(query.relationshipTypeIds),
+      capabilityIds: unique(query.capabilityIds),
+      mcpVersions: unique(query.protocolRequirements?.mcp),
+      crpVersions: unique(query.protocolRequirements?.crp),
+      registration: unique(query.registrationStatuses) ?? DEFAULT_REGISTRATION,
+      verificationStates: unique(query.verificationStates),
+      operation: unique(query.operation),
+      definitionCategory: query.definitionCategory,
+      verifiedClaim: query.verifiedClaim,
+    };
+    const queryKey = Cursor.queryKey({ ...stripUndefined(filter), sort });
+    const after = cursor ? Cursor.decode(cursor, queryKey) : undefined;
+    const scope = this.scope(ctx);
+    const [rows, total] = await Promise.all([this.authorities.search(filter, scope, sort, pageSize, after), this.authorities.count(filter, scope)]);
+    const more = rows.length > pageSize;
+    const kept = more ? rows.slice(0, pageSize) : rows;
+    const verifications = await this.authorities.verifications(kept.map((r) => r.ref));
+    const now = new Date();
+    const last = kept.at(-1);
+    return {
+      results: kept.map((row) => this.presenter.result(row, verifications.get(row.ref) ?? [], now)),
+      page: {
+        pageSize,
+        hasMore: more,
+        ...(more && last ? { nextCursor: Cursor.encode(queryKey, AuthorityRepository.sortKey(last, sort)) } : {}),
+      },
+      total,
+    };
+  }
+
+  /** One full CAD, current or by version, for exactly the identifier asked; never another authority (F5, CAR 13.6). */
+  async get(ctx: RequestContext, authorityId: string, version?: string): Promise<{ description: AuthorityDescription; etag: string }> {
     if (version !== undefined && !VERSION.test(version)) {
-      throw new BadRequestError("The version must be a whole number above zero.", [{ check: "schema", passed: false, path: "/query/version" }]);
+      throw new NotFoundError(`Version ${version} of this authority was not published.`);
     }
     const current = this.visibleOrNotFound(ctx, await this.authorities.find(authorityId));
     let row: AuthorityRow = current;
@@ -54,17 +131,31 @@ export class AuthorityService extends BaseService {
       row = older;
     }
     const isCurrent = row.version === current.currentVersion;
-    const verifications = await this.authorities.verifications([row.ref], isCurrent ? undefined : row.version);
-    return {
-      cad: this.presenter.cad(row, verifications.get(row.ref) ?? [], this.scope(ctx)),
-      etag: AuthorityService.etag(row),
+    const rows = (await this.authorities.verifications([row.ref], isCurrent ? undefined : row.version)).get(row.ref) ?? [];
+    const cad = this.presenter.cad(row, rows);
+    const description: AuthorityDescription = {
+      cad,
+      ...this.presenter.provenance(row, new Date()),
+      verification: cad.verification ?? { state: "not-verified" },
+      verifications: this.presenter.verificationRecords(rows),
     };
+    if (Visibility.seesSettings(this.scope(ctx), row)) description.visibility = this.presenter.visibility(row);
+    return { description, etag: AuthorityService.etag(row) };
   }
 
-  /** Connection details of the current version, with the latest check of each endpoint (F6). */
-  async endpoints(ctx: RequestContext, authorityId: string): Promise<EndpointList> {
+  /** Connection details of the current version, with the latest check of each endpoint (F6, CAR 13.7). */
+  async endpoints(ctx: RequestContext, authorityId: string, endpointIds?: string[]): Promise<EndpointList> {
     const row = this.visibleOrNotFound(ctx, await this.authorities.find(authorityId));
-    return this.presenter.endpointList(row, await this.authorities.endpointChecks(row.ref));
+    const endpoints = this.presenter.endpoints(row, endpointIds);
+    const known = new Set(endpoints.map((e) => e.endpointId));
+    const checks = (await this.authorities.endpointChecks(row.ref)).filter((c) => known.has(c.endpointId));
+    return {
+      authorityId: row.authorityId,
+      endpoints,
+      retrievedAt: new Date().toISOString(),
+      cadVersion: String(row.version),
+      checks: checks.map((c) => this.presenter.check(c)),
+    };
   }
 
   /** Published versions, newest first (F14). */
@@ -83,4 +174,12 @@ export class AuthorityService extends BaseService {
   static etag(row: Pick<AuthorityRow, "version" | "updatedAt">): string {
     return `"${row.version}.${row.updatedAt.getTime()}"`;
   }
+}
+
+function unique<T>(values: T[] | undefined): T[] | undefined {
+  return values?.length ? [...new Set(values)] : undefined;
+}
+
+function stripUndefined(value: object): object {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined));
 }

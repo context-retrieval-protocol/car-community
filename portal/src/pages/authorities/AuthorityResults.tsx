@@ -5,12 +5,13 @@ import { RegistrationBadge } from "@/components/registry/AuthorityStatusBadges";
 import { sentenceList } from "@/lib/format";
 import { authorityPath } from "@/lib/paths";
 import { CLAIM } from "@/lib/registry-labels";
-import type { AuthoritySummary } from "@/services/registry.service";
+import type { AuthorityResult, Cad } from "@/services/registry.service";
 
-const verified = (authority: AuthoritySummary) => (authority.verifiedClaims.length ? sentenceList(authority.verifiedClaims.map((claim) => CLAIM[claim as keyof typeof CLAIM] ?? claim)) : undefined);
-const domainNames = (authority: AuthoritySummary) => authority.domains.map((domain) => domain.name).join(", ");
+const claimsOf = (authority: Cad) => authority.verification?.verifiedClaims ?? [];
+const verified = (authority: Cad) => (claimsOf(authority).length ? sentenceList(claimsOf(authority).map((claim) => CLAIM[claim as keyof typeof CLAIM] ?? claim)) : undefined);
+const domainNames = (authority: Cad) => authority.domains.map((domain) => domain.name).join(", ");
 
-const COLUMNS: DataColumn<AuthoritySummary>[] = [
+const COLUMNS: DataColumn<Cad>[] = [
   {
     id: "authority",
     header: "Authority",
@@ -33,7 +34,8 @@ const COLUMNS: DataColumn<AuthoritySummary>[] = [
 ];
 
 /** Authorities as a table on wide screens and as a list on phones, from the same rows. */
-export function AuthorityResults({ authorities, empty }: { authorities: AuthoritySummary[]; empty: ReactNode }) {
+export function AuthorityResults({ results, empty }: { results: AuthorityResult[]; empty: ReactNode }) {
+  const authorities = results.map((result) => result.cad);
   return (
     <>
       <div className="hidden md:block">

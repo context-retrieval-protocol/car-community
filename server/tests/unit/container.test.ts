@@ -18,6 +18,7 @@ describe("Container", () => {
       "assignRole",
       "getAuthority",
       "getEndpoints",
+      "getRegistryInfo",
       "listAuthorities",
       "listDomains",
       "listRoles",

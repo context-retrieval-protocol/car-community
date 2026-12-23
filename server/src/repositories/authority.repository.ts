@@ -1,9 +1,12 @@
 import { Prisma } from "../generated/prisma/client.js";
 import type { VisibilityScope } from "../services/visibility.js";
 import { BaseRepository } from "./base.repository.js";
+import { DEFINITION_INDEX } from "../lib/cad/declared-cad.js";
 import { CURRENT_VERSION_JOIN, visibleTo } from "./sql/visibility.js";
 
-export type RegistrationStatus = "active" | "deprecated" | "withdrawn";
+export type RegistrationStatus = "pending" | "active" | "suspended" | "deprecated" | "withdrawn";
+export type OperationStatus = "available" | "unavailable" | "degraded" | "unknown";
+export type VerificationState = "not-verified" | "pending" | "verified" | "rejected" | "expired";
 
 /** An authority with the CAD of one of its versions. */
 export interface AuthorityRow {
@@ -11,7 +14,7 @@ export interface AuthorityRow {
   authorityId: string;
   namespace: string;
   registration: RegistrationStatus;
-  operation: "available" | "unavailable";
+  operation: OperationStatus;
   statusReason: string | null;
   replacedBy: string | null;
   plannedWithdrawal: Date | null;
@@ -24,26 +27,33 @@ export interface AuthorityRow {
   originType: "direct" | "aggregated";
   originRegistry: string;
   originRetrievedAt: Date | null;
+  createdAt: Date;
   updatedAt: Date;
-  /** CAD fields a text query matched; empty without one. */
-  matchedOn: string[];
   /** The name as the database orders it (search results only). */
   sortName?: string;
 }
 
+/**
+ * Discovery criteria (CAR 13.9.1). Within one list any value matches; different criteria must all match. The last
+ * three are REST-only additions.
+ */
 export interface AuthorityFilter {
   query?: string;
-  domain?: string;
-  authorityId?: string;
-  mcpVersion?: string;
-  crpVersion?: string;
+  authorityIds?: string[];
+  domains?: string[];
+  resourceTypeIds?: string[];
+  relationshipTypeIds?: string[];
+  capabilityIds?: string[];
+  mcpVersions?: string[];
+  crpVersions?: string[];
   registration: RegistrationStatus[];
-  operation?: "available" | "unavailable";
+  verificationStates?: VerificationState[];
+  operation?: OperationStatus[];
   definitionCategory?: string;
   verifiedClaim?: string;
 }
 
-export type AuthoritySort = "name" | "-lastUpdated";
+export type AuthoritySort = "name" | "-updatedAt";
 
 export interface VerificationRow {
   id: string;
@@ -76,7 +86,8 @@ const COLUMNS = Prisma.sql`
   a.planned_withdrawal AS "plannedWithdrawal",
   replace(a.visibility_level::text, '-', '_') AS "visibilityLevel", a.visibility_groups AS "visibilityGroups",
   a.current_version AS "currentVersion", v.version, v.cad, a.origin_type::text AS "originType",
-  a.origin_registry AS "originRegistry", a.origin_retrieved_at AS "originRetrievedAt", a.updated_at AS "updatedAt"`;
+  a.origin_registry AS "originRegistry", a.origin_retrieved_at AS "originRetrievedAt", a.created_at AS "createdAt",
+  a.updated_at AS "updatedAt"`;
 
 /** Verifications that count now: not revoked and not expired. */
 const ACTIVE_VERIFICATION = Prisma.sql`ver.revoked_at IS NULL AND (ver.expires_at IS NULL OR ver.expires_at > now())`;
@@ -87,12 +98,9 @@ export class AuthorityRepository extends BaseRepository {
   async search(filter: AuthorityFilter, scope: VisibilityScope, sort: AuthoritySort, limit: number, after?: (string | number)[]): Promise<AuthorityRow[]> {
     const conditions = [...this.conditions(filter), visibleTo(scope, "a")];
     if (after) conditions.push(this.keyset(sort, after));
-    const matched = filter.query
-      ? Prisma.sql`car_search_matches(v.cad, websearch_to_tsquery('english', ${filter.query}))`
-      : Prisma.sql`ARRAY[]::text[]`;
     const order = sort === "name" ? Prisma.sql`lower(v.cad ->> 'name'), a.authority_id` : Prisma.sql`a.updated_at DESC, a.authority_id`;
     return this.client.$queryRaw<AuthorityRow[]>`
-      SELECT ${COLUMNS}, ${matched} AS "matchedOn", lower(v.cad ->> 'name') AS "sortName"
+      SELECT ${COLUMNS}, lower(v.cad ->> 'name') AS "sortName"
       FROM authorities a ${CURRENT_VERSION_JOIN}
       WHERE ${Prisma.join(conditions, " AND ")}
       ORDER BY ${order}
@@ -115,7 +123,7 @@ export class AuthorityRepository extends BaseRepository {
   async find(authorityId: string, version?: number): Promise<AuthorityRow | undefined> {
     const join = version === undefined ? CURRENT_VERSION_JOIN : Prisma.sql`JOIN authority_versions v ON v.authority_ref = a.id AND v.version = ${version}`;
     const rows = await this.client.$queryRaw<AuthorityRow[]>`
-      SELECT ${COLUMNS}, ARRAY[]::text[] AS "matchedOn" FROM authorities a ${join} WHERE a.authority_id = ${authorityId}`;
+      SELECT ${COLUMNS} FROM authorities a ${join} WHERE a.authority_id = ${authorityId}`;
     return rows[0];
   }
 
@@ -161,12 +169,25 @@ export class AuthorityRepository extends BaseRepository {
     const out: Prisma.Sql[] = [Prisma.sql`a.registration::text = ANY(${filter.registration}::text[])`];
     // Containment on the whole CAD uses the jsonb_path_ops index.
     const contains = (value: object) => Prisma.sql`v.cad @> ${JSON.stringify(value)}::jsonb`;
+    // A list matches when any of its values does.
+    const any = <T>(values: T[] | undefined, condition: (value: T) => Prisma.Sql) => {
+      if (values?.length) out.push(Prisma.sql`(${Prisma.join(values.map(condition), " OR ")})`);
+    };
     if (filter.query) out.push(Prisma.sql`car_search_document(v.cad) @@ websearch_to_tsquery('english', ${filter.query})`);
-    if (filter.authorityId) out.push(Prisma.sql`a.authority_id = ${filter.authorityId}`);
-    if (filter.operation) out.push(Prisma.sql`a.operation::text = ${filter.operation}`);
-    if (filter.domain) out.push(contains({ domains: [{ id: filter.domain }] }));
-    if (filter.mcpVersion) out.push(contains({ protocolSupport: { mcp: [filter.mcpVersion] } }));
-    if (filter.crpVersion) out.push(contains({ protocolSupport: { crp: [filter.crpVersion] } }));
+    if (filter.authorityIds?.length) out.push(Prisma.sql`a.authority_id = ANY(${filter.authorityIds}::text[])`);
+    if (filter.operation?.length) out.push(Prisma.sql`a.operation::text = ANY(${filter.operation}::text[])`);
+    any(filter.domains, (id) => contains({ domains: [{ id }] }));
+    any(filter.resourceTypeIds, (id) => contains({ scope: { resourceTypeIds: [id] } }));
+    any(filter.relationshipTypeIds, (id) => contains({ extensions: { [DEFINITION_INDEX]: [{ id, kind: "relationship-type" }] } }));
+    any(filter.capabilityIds, (capabilityId) => contains({ capabilities: [{ capabilityId, supported: true }] }));
+    any(filter.mcpVersions, (version) => contains({ protocolSupport: { mcp: [version] } }));
+    any(filter.crpVersions, (version) => contains({ protocolSupport: { crp: [version] } }));
+    // The registry records verified claims only: an authority is verified while one is in force, else not verified.
+    // No authority is ever pending, rejected or expired here, so those states match nothing.
+    const verified = Prisma.sql`EXISTS (SELECT 1 FROM verifications ver WHERE ver.authority_ref = a.id AND ${ACTIVE_VERIFICATION})`;
+    any(filter.verificationStates, (state) =>
+      state === "verified" ? verified : state === "not-verified" ? Prisma.sql`NOT ${verified}` : Prisma.sql`FALSE`,
+    );
     if (filter.definitionCategory) out.push(contains({ semanticModel: { definitionCategories: [filter.definitionCategory] } }));
     if (filter.verifiedClaim) {
       out.push(Prisma.sql`EXISTS (SELECT 1 FROM verifications ver WHERE ver.authority_ref = a.id AND ver.claim::text = ${filter.verifiedClaim} AND ${ACTIVE_VERIFICATION})`);
@@ -185,7 +206,7 @@ export interface NewAuthority {
   authorityId: string;
   namespace: string;
   registration: RegistrationStatus;
-  operation: "available" | "unavailable";
+  operation: OperationStatus;
   statusReason?: string;
   replacedBy?: string;
   visibilityLevel: "public" | "signed_in" | "groups";
@@ -197,7 +218,7 @@ export interface NewAuthority {
 
 export interface StatusChange {
   registration: RegistrationStatus;
-  operation: "available" | "unavailable";
+  operation: OperationStatus;
   statusReason: string | null;
   replacedBy: string | null;
 }

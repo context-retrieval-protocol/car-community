@@ -5,48 +5,94 @@
     "description": "Payment flows, limits and settlement rules for Globex payment services.",
     "domains": [
       {
-        "id": "payments",
+        "id": "urn:car:domain:payments",
         "name": "Payments",
         "description": "Payment processing and its rules"
       }
     ],
     "scope": {
       "description": "Rules for Globex payment services.",
+      "resourceTypeIds": [
+        "urn:car:globex.example:payments:globex.payment-rule"
+      ],
       "limitations": [
         "Does not cover card scheme rules."
       ]
     },
     "semanticModel": {
       "protocol": "CRP",
-      "crpVersions": [
-        "0.1"
-      ],
-      "entryRef": "crp://globex.example/payments",
-      "endpointIds": [
-        "primary"
-      ],
+      "discovery": {
+        "uri": "crp://globex.example/payments",
+        "endpointIds": [
+          "primary"
+        ],
+        "capabilityId": "urn:crp:capability:context-resolution"
+      },
       "definitionCategories": [
         "resource-type",
         "capability"
-      ]
+      ],
+      "semanticModelVersion": "1"
     },
-    "mcpEndpoints": [
+    "capabilities": [
       {
-        "id": "primary",
-        "uri": "https://context.globex.example/payments/mcp",
-        "transport": "streamable-http",
-        "mcpVersions": [
-          "2026-07-28"
-        ],
-        "crpVersions": [
+        "capabilityId": "urn:crp:capability:context-resolution",
+        "supported": true,
+        "versions": [
           "0.1"
         ],
-        "authentication": {
-          "type": "oauth2",
-          "scopes": [
-            "context.read"
+        "definitionUri": "https://context.globex.example/payments/definitions/capabilities/context-resolution"
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-lenses",
+        "supported": false,
+        "versions": [
+          "0.1"
+        ],
+        "limitations": [
+          "Lenses, Checklists and Controls are not offered."
+        ]
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-graph",
+        "supported": false,
+        "limitations": [
+          "Context Graph construction is not supported."
+        ]
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-intent",
+        "supported": false,
+        "limitations": [
+          "Intent interactions are not supported."
+        ]
+      }
+    ],
+    "mcpEndpoints": [
+      {
+        "endpointId": "primary",
+        "uri": "https://context.globex.example/payments/mcp",
+        "transport": "streamable-http",
+        "protocolVersions": {
+          "mcp": [
+            "2026-07-28"
+          ],
+          "crp": [
+            "0.1"
           ]
-        }
+        },
+        "authentication": {
+          "required": true,
+          "schemes": [
+            "oauth2"
+          ]
+        },
+        "connectionRequirements": [
+          "OAuth scopes: context.read"
+        ],
+        "capabilityIds": [
+          "urn:crp:capability:context-resolution"
+        ]
       }
     ],
     "protocolSupport": {

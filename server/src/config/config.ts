@@ -15,7 +15,8 @@ const ConfigSchema = z.object({
   /** Public address of the registry, used in links it returns (cadRef). */
   PUBLIC_URL: z.url().default("http://localhost:8480"),
   /** Name this registry gives itself in origin.registry and verifiedBy. */
-  REGISTRY_ID: z.string().min(1).default("localhost"),
+  /** This registry's identifier in the answers it gives (CAR sourceRegistry), a URI. Defaults to PUBLIC_URL. */
+  REGISTRY_ID: z.url().optional(),
   /** Express "trust proxy": how many proxies sit in front, so the caller address used for rate limits is right. */
   TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
   /** Hostname that serves MCP at its root as well as at /mcp, for example mcp.contextauthorityregistry.com. */

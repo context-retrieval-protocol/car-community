@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/registration-request.schema.json",
+  "title": "CAR Registration Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cad",
+    "operation"
+  ],
+  "properties": {
+    "operation": {
+      "type": "string",
+      "enum": [
+        "register",
+        "update"
+      ]
+    },
+    "cad": {
+      "$ref": "https://contextauthorityregistry.org/schemas/cad/0.10/cad.schema.json"
+    },
+    "expectedVersion": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Required for update to prevent lost updates."
+    },
+    "registrationEvidence": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "update"
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      },
+      "then": {
+        "required": [
+          "expectedVersion"
+        ]
+      }
+    }
+  ]
+}

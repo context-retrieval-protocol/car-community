@@ -1,0 +1,710 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/cad/0.10/cad.schema.json",
+  "title": "Context Authority Description",
+  "description": "Machine-readable description of a Context Authority registered with a CAR-compatible registry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authorityId",
+    "name",
+    "description",
+    "domains",
+    "scope",
+    "semanticModel",
+    "capabilities",
+    "mcpEndpoints",
+    "protocolSupport",
+    "version",
+    "status"
+  ],
+  "properties": {
+    "authorityId": {
+      "$ref": "#/$defs/authorityId"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192
+    },
+    "domains": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/informationDomain"
+      },
+      "uniqueItems": true
+    },
+    "scope": {
+      "$ref": "#/$defs/authorityScope"
+    },
+    "semanticModel": {
+      "$ref": "#/$defs/semanticModelReference"
+    },
+    "capabilities": {
+      "type": "array",
+      "description": "Explicit declarations of the CRP capabilities supported or not supported by this Context Authority. Every CAD MUST explicitly declare context.graph and context.intent support status.",
+      "items": {
+        "$ref": "#/$defs/capabilityDeclaration"
+      },
+      "uniqueItems": true,
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "capabilityId": {
+                "const": "urn:crp:capability:context-graph"
+              }
+            },
+            "required": [
+              "capabilityId",
+              "supported"
+            ]
+          },
+          "minContains": 1
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "capabilityId": {
+                "const": "urn:crp:capability:context-intent"
+              }
+            },
+            "required": [
+              "capabilityId",
+              "supported"
+            ]
+          },
+          "minContains": 1
+        }
+      ]
+    },
+    "mcpEndpoints": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/mcpEndpoint"
+      },
+      "uniqueItems": true
+    },
+    "protocolSupport": {
+      "$ref": "#/$defs/protocolSupport"
+    },
+    "version": {
+      "$ref": "#/$defs/cadVersion"
+    },
+    "status": {
+      "$ref": "#/$defs/authorityStatus"
+    },
+    "publisher": {
+      "$ref": "#/$defs/publisher"
+    },
+    "documentation": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/documentationReference"
+      },
+      "uniqueItems": true
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verification": {
+      "$ref": "#/$defs/verification"
+    },
+    "resourceReferences": {
+      "type": "array",
+      "description": "Optional references that further delimit the resources or collections within the authority scope. These references do not replace the scope declaration.",
+      "items": {
+        "$ref": "#/$defs/resourceReference"
+      },
+      "uniqueItems": true
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Namespaced extension properties. Extension semantics are defined by the extension publisher.",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9._-]*:[A-Za-z][A-Za-z0-9._-]*$"
+      },
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "authorityId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "format": "uri",
+      "description": "Persistent identifier of the Context Authority. It is independent of endpoint and publisher identity."
+    },
+    "informationDomain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "vocabulary": {
+          "$ref": "#/$defs/definitionReference"
+        }
+      }
+    },
+    "authorityScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "resourceTypeIds"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "uniqueItems": true
+        },
+        "resourceTypeIds": {
+          "type": "array",
+          "description": "Identifiers of the Information Resource Types the Context Authority controls. Each identifier MUST resolve to a definition exposed by the Context Authority through CRP.",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "uniqueItems": true
+        },
+        "inclusions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "uniqueItems": true
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "uniqueItems": true
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scopeBoundary"
+          }
+        }
+      }
+    },
+    "scopeBoundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dimension",
+        "value"
+      ],
+      "properties": {
+        "dimension": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2048
+        }
+      }
+    },
+    "semanticModelReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "discovery"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "CRP"
+        },
+        "discovery": {
+          "$ref": "#/$defs/discoveryReference"
+        },
+        "definitionCategories": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "resource-type",
+              "relationship-type",
+              "capability",
+              "schema",
+              "vocabulary",
+              "extension"
+            ]
+          }
+        },
+        "semanticModelVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
+    "discoveryReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uri"
+      ],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "format": "uri"
+        },
+        "capabilityId": {
+          "type": "string",
+          "format": "uri"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "endpointIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "mcpEndpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "endpointId",
+        "uri",
+        "transport"
+      ],
+      "properties": {
+        "endpointId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "uri": {
+          "type": "string",
+          "format": "uri"
+        },
+        "transport": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "protocolVersions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mcp": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "crp": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        "authoritySelector": {
+          "type": "object",
+          "description": "Required by the endpoint's routing contract when multiple Context Authorities share this endpoint.",
+          "additionalProperties": false,
+          "properties": {
+            "parameter": {
+              "type": "string",
+              "minLength": 1
+            },
+            "location": {
+              "type": "string",
+              "enum": [
+                "initialization",
+                "request",
+                "header",
+                "other"
+              ]
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          "required": [
+            "parameter",
+            "location"
+          ]
+        },
+        "capabilityIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "uniqueItems": true
+        },
+        "authentication": {
+          "$ref": "#/$defs/authenticationRequirements"
+        },
+        "connectionRequirements": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "uniqueItems": true
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "available",
+            "unavailable",
+            "degraded",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "authenticationRequirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "schemes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "documentationUri": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "protocolSupport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mcp",
+        "crp"
+      ],
+      "properties": {
+        "mcp": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "crp": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "capabilityDeclaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capabilityId",
+        "supported"
+      ],
+      "properties": {
+        "capabilityId": {
+          "type": "string",
+          "format": "uri",
+          "description": "Persistent identifier of the CRP capability definition."
+        },
+        "supported": {
+          "type": "boolean",
+          "description": "Whether this Context Authority supports the capability within its declared scope."
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "uniqueItems": true
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "uniqueItems": true
+        },
+        "definitionUri": {
+          "type": "string",
+          "format": "uri",
+          "description": "CRP-addressable reference to the authoritative machine-interpretable capability definition hosted by the Context Authority."
+        }
+      }
+    },
+    "cadVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "authorityStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "registration",
+        "operation"
+      ],
+      "properties": {
+        "registration": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "active",
+            "suspended",
+            "deprecated",
+            "withdrawn"
+          ]
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "available",
+            "unavailable",
+            "degraded",
+            "unknown"
+          ]
+        },
+        "statusDescription": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "effectiveAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "publisher": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "publisherId",
+        "name"
+      ],
+      "properties": {
+        "publisherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "uri": {
+          "type": "string",
+          "format": "uri"
+        },
+        "contact": {
+          "type": "string",
+          "maxLength": 2048
+        }
+      }
+    },
+    "documentationReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uri"
+      ],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "format": "uri"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "mediaType": {
+          "type": "string",
+          "maxLength": 128
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "not-verified",
+            "pending",
+            "verified",
+            "rejected",
+            "expired"
+          ]
+        },
+        "verifiedClaims": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "verifierId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "evidenceReferences": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "resourceReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uri"
+      ],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "format": "uri"
+        },
+        "resourceTypeId": {
+          "type": "string",
+          "format": "uri"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2048
+        }
+      }
+    },
+    "definitionReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uri"
+      ],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "format": "uri"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

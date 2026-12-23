@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/authority-description-request.schema.json",
+  "title": "CAR Authority Description Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authorityId"
+  ],
+  "properties": {
+    "authorityId": {
+      "type": "string",
+      "format": "uri"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional exact CAD version. If omitted, the registry returns the current published version."
+    }
+  }
+}

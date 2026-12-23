@@ -5,74 +5,110 @@
     "description": "Data ownership, classification and retention rules for Globex data products.",
     "domains": [
       {
-        "id": "data",
+        "id": "urn:car:domain:data",
         "name": "Data",
         "description": "Data governance, ownership and quality"
       }
     ],
     "scope": {
       "description": "Ownership, classification and retention of Globex data products.",
+      "resourceTypeIds": [
+        "urn:car:globex.example:data-governance:globex.data-product",
+        "urn:car:globex.example:data-governance:globex.retention"
+      ],
       "limitations": [
         "Does not cover data held by suppliers."
       ],
       "boundaries": [
-        "Globex Europe",
-        "Globex Americas"
+        {
+          "dimension": "environment",
+          "value": "Globex Europe"
+        },
+        {
+          "dimension": "environment",
+          "value": "Globex Americas"
+        }
       ]
     },
     "semanticModel": {
       "protocol": "CRP",
-      "crpVersions": [
-        "0.1"
-      ],
-      "entryRef": "crp://globex.example/data-governance",
-      "endpointIds": [
-        "shared"
-      ],
+      "discovery": {
+        "uri": "crp://globex.example/data-governance",
+        "endpointIds": [
+          "shared"
+        ],
+        "capabilityId": "urn:crp:capability:context-resolution"
+      },
       "definitionCategories": [
         "resource-type"
       ],
-      "index": [
-        {
-          "id": "globex.data-product",
-          "kind": "resource-type",
-          "name": "Data product",
-          "version": "1",
-          "lifecycle": "approved"
-        },
-        {
-          "id": "globex.retention",
-          "kind": "resource-type",
-          "name": "Retention rule",
-          "version": "1",
-          "lifecycle": "approved"
-        }
-      ]
+      "semanticModelVersion": "1"
     },
-    "mcpEndpoints": [
+    "capabilities": [
       {
-        "id": "shared",
-        "uri": "https://context.globex.example/mcp",
-        "transport": "streamable-http",
-        "mcpVersions": [
-          "2026-07-28",
-          "2025-11-25"
-        ],
-        "crpVersions": [
+        "capabilityId": "urn:crp:capability:context-resolution",
+        "supported": true,
+        "versions": [
           "0.1"
         ],
-        "authentication": {
-          "type": "oauth2",
-          "scopes": [
-            "context.read"
+        "definitionUri": "https://context.globex.example/data-governance/definitions/capabilities/context-resolution"
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-lenses",
+        "supported": false,
+        "versions": [
+          "0.1"
+        ],
+        "limitations": [
+          "Lenses, Checklists and Controls are not offered."
+        ]
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-graph",
+        "supported": true,
+        "versions": [
+          "0.1"
+        ]
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-intent",
+        "supported": false,
+        "limitations": [
+          "Intent interactions are not supported."
+        ]
+      }
+    ],
+    "mcpEndpoints": [
+      {
+        "endpointId": "shared",
+        "uri": "https://context.globex.example/mcp",
+        "transport": "streamable-http",
+        "protocolVersions": {
+          "mcp": [
+            "2026-07-28",
+            "2025-11-25"
+          ],
+          "crp": [
+            "0.1"
           ]
         },
-        "name": "Globex context gateway",
-        "selector": {
-          "type": "header",
-          "name": "X-Context-Authority",
-          "value": "data-governance"
-        }
+        "authentication": {
+          "required": true,
+          "schemes": [
+            "oauth2"
+          ]
+        },
+        "connectionRequirements": [
+          "OAuth scopes: context.read"
+        ],
+        "authoritySelector": {
+          "parameter": "X-Context-Authority",
+          "location": "header",
+          "description": "Set X-Context-Authority to data-governance to reach this authority."
+        },
+        "capabilityIds": [
+          "urn:crp:capability:context-resolution"
+        ]
       }
     ],
     "protocolSupport": {
@@ -85,12 +121,31 @@
       ]
     },
     "publisher": {
+      "publisherId": "urn:car:publisher:globex.example",
       "name": "Globex Data Office"
+    },
+    "extensions": {
+      "car:definitionIndex": [
+        {
+          "id": "urn:car:globex.example:data-governance:globex.data-product",
+          "kind": "resource-type",
+          "name": "Data product",
+          "version": "1",
+          "lifecycle": "approved"
+        },
+        {
+          "id": "urn:car:globex.example:data-governance:globex.retention",
+          "kind": "resource-type",
+          "name": "Retention rule",
+          "version": "1",
+          "lifecycle": "approved"
+        }
+      ]
     }
   },
   "status": {
     "registration": "active",
     "operation": "unavailable",
-    "reason": "Planned maintenance of the context gateway."
+    "statusDescription": "Planned maintenance of the context gateway."
   }
 }

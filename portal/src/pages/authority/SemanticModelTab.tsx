@@ -7,8 +7,8 @@ import { StatusBadge } from "@/components/common/status/StatusBadge";
 import { endpointName } from "@/components/registry/EndpointCard";
 import { sentenceList } from "@/lib/format";
 import { authorityPath } from "@/lib/paths";
-import { DEFINITION_KIND, definitionCategory, lifecycle } from "@/lib/registry-labels";
-import type { DefinitionSummary } from "@/services/registry.service";
+import { capability, DEFINITION_KIND, definitionCategory, lifecycle } from "@/lib/registry-labels";
+import { type DefinitionSummary, definitionIndex } from "@/services/registry.service";
 import { useCurrentAuthority } from "./use-authority-context";
 
 const INDEX_COLUMNS: DataColumn<DefinitionSummary>[] = [
@@ -32,18 +32,23 @@ const INDEX_COLUMNS: DataColumn<DefinitionSummary>[] = [
 export function SemanticModelTab() {
   const authority = useCurrentAuthority();
   const model = authority.semanticModel;
-  const endpoints = authority.mcpEndpoints.filter((endpoint) => model.endpointIds.includes(endpoint.id));
+  const endpointIds = model.discovery.endpointIds;
+  const endpoints = endpointIds?.length ? authority.mcpEndpoints.filter((endpoint) => endpointIds.includes(endpoint.endpointId)) : authority.mcpEndpoints;
+  const index = definitionIndex(authority);
+  const supported = authority.capabilities.filter((c) => c.supported).map((c) => capability(c.capabilityId));
+  const unsupported = authority.capabilities.filter((c) => !c.supported).map((c) => capability(c.capabilityId));
+  const crp = authority.protocolSupport.crp;
   return (
     <>
       <Section title="Where to read it" description="The authority owns these definitions. Read them from its endpoint before relying on them.">
         <FieldList
           fields={[
-            { label: "Protocol", value: `${model.protocol} ${model.crpVersions.join(", ")} over MCP` },
-            { label: "Entry reference", value: <span className="text-code">{model.entryRef}</span> },
+            { label: "Protocol", value: `${model.protocol} ${crp.join(", ")} over MCP` },
+            { label: "Entry reference", value: <span className="text-code">{model.discovery.uri}</span> },
             {
               label: endpoints.length === 1 ? "Endpoint" : "Endpoints",
               value: endpoints.map((endpoint, index) => (
-                <span key={endpoint.id}>
+                <span key={endpoint.endpointId}>
                   {index > 0 && ", "}
                   <Link to={authorityPath(authority.authorityId, "endpoints")} className="underline">
                     {endpointName(endpoint)}
@@ -51,13 +56,15 @@ export function SemanticModelTab() {
                 </span>
               )),
             },
-            { label: "Definitions offered", value: sentenceList(model.definitionCategories.map(definitionCategory)) },
+            ...(model.definitionCategories?.length ? [{ label: "Definitions offered", value: sentenceList(model.definitionCategories.map(definitionCategory)) }] : []),
+            { label: "Capabilities", value: supported.length ? sentenceList(supported) : "None declared as supported" },
+            ...(unsupported.length ? [{ label: "Not supported", value: sentenceList(unsupported) }] : []),
           ]}
         />
       </Section>
       <Section title="Definition index" description={`A summary supplied by the publisher with version ${authority.version}, to help search.`}>
-        {model.index?.length ? (
-          <DataTable label="Definition index" columns={INDEX_COLUMNS} rows={model.index} rowKey={(definition) => definition.id} />
+        {index.length ? (
+          <DataTable label="Definition index" columns={INDEX_COLUMNS} rows={index} rowKey={(definition) => definition.id} />
         ) : (
           <EmptyState title="No definition index" description="The publisher did not supply one. Read the definitions from the authority's endpoint." />
         )}

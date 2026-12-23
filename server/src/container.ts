@@ -36,6 +36,7 @@ import { AuthorityService } from "./services/authorities/authority.service.js";
 import { CadPresenter } from "./services/authorities/cad-presenter.js";
 import type { ServiceDependencies } from "./services/base.service.js";
 import { DomainService } from "./services/domains/domain.service.js";
+import { RegistryInfoService } from "./services/registry/registry-info.service.js";
 import { rateLimitPruneJob } from "./services/rate-limit/rate-limit.jobs.js";
 import { RateLimiter } from "./services/rate-limit/rate-limiter.js";
 import { SeedImportService } from "./services/seed/seed-import.service.js";
@@ -48,6 +49,8 @@ import { AuthoritiesController } from "./v1/authorities/authorities.controller.j
 import { AuthoritiesRouter } from "./v1/authorities/authorities.router.js";
 import { DomainsController } from "./v1/domains/domains.controller.js";
 import { DomainsRouter } from "./v1/domains/domains.router.js";
+import { RegistryController } from "./v1/registry/registry.controller.js";
+import { RegistryRouter } from "./v1/registry/registry.router.js";
 
 /**
  * The composition root: builds every repository, service, controller and router once, from the configuration. Tests
@@ -98,7 +101,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
 
   const authorityRepository = new AuthorityRepository(db);
   const settings = new SettingsService(deps, new SettingsRepository(db));
-  const presenter = new CadPresenter(config.PUBLIC_URL);
+  const presenter = new CadPresenter(config.REGISTRY_ID ?? config.PUBLIC_URL);
   const access = new AccessService(deps, new RoleAssignmentRepository(db), new NamespaceRepository(db));
   const signInParts = signIn(config, db, access);
   const services = {
@@ -112,7 +115,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
       writer: new AuthorityWriter(db),
       domains: new DomainRepository(db),
       namespaces: new NamespaceRepository(db),
-      registryId: config.REGISTRY_ID,
+      registryId: presenter.registryId,
     }),
   };
 
@@ -146,6 +149,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
       new AuthoritiesRouter(routerDeps, new AuthoritiesController(services.authorities)),
       new DomainsRouter(routerDeps, new DomainsController(services.domains)),
       new RoleAssignmentsRouter(routerDeps, new RoleAssignmentsController(services.access)),
+      new RegistryRouter(routerDeps, new RegistryController(new RegistryInfoService(contracts, presenter.registryId))),
     ],
     mcp,
     mcpRouter: mcpRouter(mcp, discoveryAccess, settings, config.MCP_HOST),

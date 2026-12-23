@@ -13,7 +13,8 @@ beforeAll(async () => {
 });
 afterAll(() => container.close());
 
-const counts = (body: { items: { id: string; authorityCount: number }[] }) => Object.fromEntries(body.items.map((d) => [d.id, d.authorityCount]));
+const counts = (body: { items: { id: string; authorityCount: number }[] }) =>
+  Object.fromEntries(body.items.map((d) => [d.id.replace("urn:car:domain:", ""), d.authorityCount]));
 
 describe("GET /v1/domains (listDomains)", () => {
   it("lists every domain by name, counting active and deprecated authorities the caller can see (F7)", async () => {
@@ -34,7 +35,7 @@ describe("GET /v1/domains (listDomains)", () => {
     expectContract(first, "listDomains", 200);
     expect(first.body.completeness).toBe("partial");
     const second = await request(app).get("/v1/domains").query({ limit: 3, cursor: first.body.nextCursor });
-    expect(second.body.items.map((d: { id: string }) => d.id)).toEqual(["payments", "security"]);
+    expect(second.body.items.map((d: { id: string }) => d.id)).toEqual(["urn:car:domain:payments", "urn:car:domain:security"]);
     expect(second.body.completeness).toBe("complete");
   });
 });

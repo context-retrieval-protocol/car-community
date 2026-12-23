@@ -16,7 +16,7 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "migrate:dev": "tsx src/scripts/migrate.ts",
-    "contract:generate": "openapi-typescript ../contracts/car-openapi.yaml -o src/generated/contract.ts",
+    "contract:generate": "node ../scripts/bundle-contracts.mjs src/generated/car-openapi.bundled.json && openapi-typescript src/generated/car-openapi.bundled.json -o src/generated/contract.ts",
     "generate": "npm run db:generate && npm run contract:generate",
     "seed:examples": "node dist/scripts/seed-examples.js",
     "seed:examples:dev": "tsx src/scripts/seed-examples.ts",

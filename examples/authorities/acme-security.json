@@ -5,59 +5,95 @@
     "description": "Security policies for Acme services. Kept while teams move to the platform security authority.",
     "domains": [
       {
-        "id": "security",
+        "id": "urn:car:domain:security",
         "name": "Security",
         "description": "Security policies and controls"
       },
       {
-        "id": "architecture",
+        "id": "urn:car:domain:architecture",
         "name": "Architecture",
         "description": "Architecture decisions, principles and standards"
       }
     ],
     "scope": {
       "description": "Security policies for services built before 2026.",
-      "limitations": []
+      "resourceTypeIds": [
+        "urn:car:acme.example:security:acme.security-policy"
+      ]
     },
     "semanticModel": {
       "protocol": "CRP",
-      "crpVersions": [
-        "0.1"
-      ],
-      "entryRef": "crp://acme.example/security",
-      "endpointIds": [
-        "primary"
-      ],
+      "discovery": {
+        "uri": "crp://acme.example/security",
+        "endpointIds": [
+          "primary"
+        ],
+        "capabilityId": "urn:crp:capability:context-resolution"
+      },
       "definitionCategories": [
         "resource-type"
       ],
-      "index": [
-        {
-          "id": "acme.security-policy",
-          "kind": "resource-type",
-          "name": "Security policy",
-          "version": "1",
-          "lifecycle": "approved"
-        }
-      ]
+      "semanticModelVersion": "1"
     },
-    "mcpEndpoints": [
+    "capabilities": [
       {
-        "id": "primary",
-        "uri": "https://context.acme.example/security/mcp",
-        "transport": "streamable-http",
-        "mcpVersions": [
-          "2025-11-25"
-        ],
-        "crpVersions": [
+        "capabilityId": "urn:crp:capability:context-resolution",
+        "supported": true,
+        "versions": [
           "0.1"
         ],
-        "authentication": {
-          "type": "oauth2",
-          "scopes": [
-            "context.read"
+        "definitionUri": "https://context.acme.example/security/definitions/capabilities/context-resolution"
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-lenses",
+        "supported": false,
+        "versions": [
+          "0.1"
+        ],
+        "limitations": [
+          "Lenses, Checklists and Controls are not offered."
+        ]
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-graph",
+        "supported": false,
+        "limitations": [
+          "Context Graph construction is not supported."
+        ]
+      },
+      {
+        "capabilityId": "urn:crp:capability:context-intent",
+        "supported": false,
+        "limitations": [
+          "Intent interactions are not supported."
+        ]
+      }
+    ],
+    "mcpEndpoints": [
+      {
+        "endpointId": "primary",
+        "uri": "https://context.acme.example/security/mcp",
+        "transport": "streamable-http",
+        "protocolVersions": {
+          "mcp": [
+            "2025-11-25"
+          ],
+          "crp": [
+            "0.1"
           ]
-        }
+        },
+        "authentication": {
+          "required": true,
+          "schemes": [
+            "oauth2"
+          ]
+        },
+        "connectionRequirements": [
+          "OAuth scopes: context.read"
+        ],
+        "capabilityIds": [
+          "urn:crp:capability:context-resolution"
+        ]
       }
     ],
     "protocolSupport": {
@@ -67,12 +103,23 @@
       "crp": [
         "0.1"
       ]
+    },
+    "extensions": {
+      "car:definitionIndex": [
+        {
+          "id": "urn:car:acme.example:security:acme.security-policy",
+          "kind": "resource-type",
+          "name": "Security policy",
+          "version": "1",
+          "lifecycle": "approved"
+        }
+      ]
     }
   },
   "status": {
     "registration": "deprecated",
     "operation": "available",
-    "reason": "Replaced by the platform security authority.",
-    "replacedBy": "urn:car:acme.example:platform-security"
+    "replacedBy": "urn:car:acme.example:platform-security",
+    "statusDescription": "Replaced by the platform security authority."
   }
 }

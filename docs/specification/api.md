@@ -1,45 +1,48 @@
 # API specification
 
-Agents use the MCP server at `/mcp`. The portal and automation use REST under `/v1`. Both return the same objects. The full machine-readable contract is in two companion files: [`car-openapi.yaml`](../../contracts/car-openapi.yaml) (OpenAPI 3.1) and [`car-mcp-tools.json`](../../contracts/car-mcp-tools.json).
+Agents use the MCP server at `/mcp`. The portal and automation use REST under `/v1`. Both return the same objects: the MCP tools answer in the [CAR specification](https://claude.ai/artifact/SahgnYeytaaCGc11rqkCtM)'s request and response forms (section 13.9), and REST returns the same forms with a few registry-only fields added. The machine-readable contract is the specification's JSON Schemas in [`contracts/schemas`](../../contracts/schemas/) (schema version 0.10), with [`car-openapi.yaml`](../../contracts/car-openapi.yaml) (OpenAPI 3.1) and [`car-mcp-tools.json`](../../contracts/car-mcp-tools.json) built on them. `GET /v1/registry` lists the schema identifiers the registry supports and how each CAR operation is bound.
 
 ## Conventions
 
 - **Sign-in:** OAuth bearer tokens with the scopes `car.read`, `car.publish`, `car.review` and `car.admin`. A scope never exceeds the caller’s role.
-- **Identifiers in paths:** percent-encode the URN, for example `/v1/authorities/urn%3Acar%3Aacme.example%3Aarchitecture`.
-- **Paging:** `limit` (25 by default, 100 at most) and `cursor`. Every list returns `completeness`. When it is `partial`, `nextCursor` is present.
+- **Identifiers:** a Context Authority identifier is any URI, as the specification allows. This registry registers only `urn:car:{namespace}:{name}`. Percent-encode an identifier in a path, for example `/v1/authorities/urn%3Acar%3Aacme.example%3Aarchitecture`.
+- **Paging of authorities:** `page.pageSize` (25 by default, 200 at most) and `page.cursor` in MCP, `limit` and `cursor` in REST. Every page returns `page.hasMore`; when it is true, `page.nextCursor` is present. A cursor belongs to the criteria it was issued for. Pages follow the sort order, not a snapshot: an authority published between two pages appears in a later page if it sorts after the cursor.
+- **Paging of other lists:** `limit` (25 by default, 100 at most) and `cursor`. Every list returns `completeness`. When it is `partial`, `nextCursor` is present.
 - **Concurrent edits:** updates to drafts, status and settings need `If-Match` with the last `ETag`. A stale one returns 412.
-- **Errors:** `application/problem+json` (RFC 9457), with a stable `code` and a list of failed checks.
+- **Errors:** REST answers `application/problem+json` (RFC 9457), with a stable `code`, the CAR error code `carCode`, `retryable`, a `correlationId` and a list of failed checks. MCP tools answer the CAR error object: `code`, `message`, `retryable`, `details` and `correlationId`.
 - **Hidden items:** an authority the caller may not see returns 404, the same as one that does not exist.
 
 ## MCP tools
 
 The server follows [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/changelog), which has no sessions or handshake. It implements `server/discover`, requires the `Mcp-Method` and `Mcp-Name` headers, and returns tools in a fixed order. All four tools are read-only.
 
-| Tool | Input | Output |
-| --- | --- | --- |
-| `ca_discover` | `query`, `domain`, `authorityId`, `mcpVersion`, `crpVersion`, `registration[]`, `operation`, `definitionCategory`, `verifiedClaim`, `limit`, `cursor`. All optional. | `items[]` of summaries, `completeness`, `nextCursor` |
-| `ca_describe` | `authorityId` (required), `version` | The full CAD |
-| `ca_endpoints` | `authorityId` (required) | `endpoints[]`, `checks[]`, `status`, `cadVersion` |
-| `ca_list_domains` | `limit`, `cursor` | `items[]` of domains, `completeness`, `nextCursor` |
+| Tool | CAR operation | Input | Output |
+| --- | --- | --- | --- |
+| `ca_discover` | `ca.discover` | At least one of `authorityIds`, `domains`, `resourceTypeIds`, `relationshipTypeIds`, `capabilityIds`, `textQuery`; also `protocolRequirements`, `registrationStatuses`, `verificationStates`, `page` | `results[]`, `page`, `warnings[]` |
+| `ca_describe` | `ca.describe` | `authorityId` (required), `version` | `cad`, `sourceRegistry`, `retrievedAt`, `verification` |
+| `ca_endpoints` | `ca.endpoints` | `authorityId` (required), `endpointIds[]` | `authorityId`, `endpoints[]`, `retrievedAt` |
+| `ca_list_domains` | `ca.list_domains` | `page` | `domains[]` with authority counts, `page` |
 
-- Each summary carries the identifier, name, scope, matched fields, status, semantic model reference, verified claims, origin and a link to the CAD.
+- **Criteria:** within one list any value matches; different criteria must all match. `resourceTypeIds` match `scope.resourceTypeIds`, `relationshipTypeIds` match the publisher's `car:definitionIndex` extension, and `capabilityIds` match capabilities declared as supported. `registrationStatuses` defaults to active and deprecated.
+- **Results:** each result is the complete CAD (`representation: "complete"`), with the registry it came from and when.
+- **Schemas:** tools/list gives each tool's input and output schema with the specification schemas it uses embedded under `$defs`, so a client resolves every reference without fetching anything. Each tool names its CAR operation in `_meta["com.contextauthorityregistry/operation"]`.
 - Results come back as structured content that matches the tool’s output schema.
-- An unknown identifier returns a tool error with the code `authority_not_found`. A failed search returns `discovery_failed`, never an empty list.
-- `completeness` describes the result set. It is separate from MCP’s own `resultType`.
+- An unknown identifier returns a tool error with the code `authority-not-found`. A failed search returns an error, never an empty list.
 
 ## REST endpoints
 
-There are 28 operations. Roles are cumulative, from Reader up to Administrator.
+There are 29 operations. Roles are cumulative, from Reader up to Administrator.
 
 ### Discovery
 
 | Method | Path | Purpose | Role |
 | --- | --- | --- | --- |
-| GET | `/v1/authorities` | Find authorities. Same filters as `ca_discover`, plus `sort`. | Reader |
-| GET | `/v1/authorities/{authorityId}` | One CAD, current or `?version=` | Reader |
-| GET | `/v1/authorities/{authorityId}/endpoints` | Connection details | Reader |
+| GET | `/v1/authorities` | Find authorities: the criteria of `ca_discover` as repeated parameters (`authorityId`, `domain`, `resourceType`, `relationshipType`, `capability`, `q`, `mcpVersion`, `crpVersion`, `registration`, `verification`), plus `operation`, `definitionCategory`, `verifiedClaim` and `sort`. Without criteria it lists everything the caller can see. Adds `total`. | Reader |
+| GET | `/v1/authorities/{authorityId}` | One CAD, current or `?version=`. Adds the `verifications[]` records and, for the authority's publishers, reviewers and administrators, `visibility`. | Reader |
+| GET | `/v1/authorities/{authorityId}/endpoints` | Connection details, `?endpointId=` to choose. Adds `cadVersion` and the latest `checks[]`. | Reader |
 | GET | `/v1/authorities/{authorityId}/versions` | Published versions | Reader |
 | GET | `/v1/domains` | Domains | Reader |
+| GET | `/v1/registry` | The schema identifiers supported and each CAR operation's tool and REST operation | Reader |
 
 With anonymous discovery on, these also work without sign-in for authorities visible to anyone.
 
@@ -83,46 +86,50 @@ With anonymous discovery on, these also work without sign-in for authorities vis
 
 ### Errors
 
-| Status | Meaning |
-| --- | --- |
-| 400 | The request is malformed |
-| 401 | Sign-in required |
-| 403 | The role or namespace does not allow this |
-| 404 | Not found, or not visible to the caller |
-| 409 | Conflicts with the current state, such as an identifier in use |
-| 412 | Changed since it was read |
-| 422 | One or more checks failed |
-| 429 | Too many requests |
+| Status | Meaning | CAR error code |
+| --- | --- | --- |
+| 400 | The request is malformed | `invalid-request` |
+| 401 | Sign-in required | `publisher-unauthorized` |
+| 403 | The role or namespace does not allow this | `publisher-unauthorized` |
+| 404 | Not found, or not visible to the caller | `authority-not-found` |
+| 409 | Conflicts with the current state, such as an identifier in use | `registration-conflict` |
+| 412 | Changed since it was read | `version-conflict` |
+| 422 | One or more checks failed | `invalid-cad` |
+| 429 | Too many requests; retryable | `registry-unavailable` |
+| 500 | The registry could not complete the request | `internal-error` |
+
+The specification has no code for a caller who is not signed in or may not see a private registry, so 401 and 403 use `publisher-unauthorized`.
 
 ## CAD fields
 
-Publishers write the first group. The registry writes the second and rejects those fields in a draft.
+The CAD follows the specification's schema exactly; unknown fields are refused. Publishers write the first group. The registry writes the second and refuses those fields from a publisher.
 
 ### Written by the publisher
 
 | Field | Required | Content |
 | --- | --- | --- |
-| `authorityId` | Yes | `urn:car:{namespace}:{name}`, permanent |
+| `authorityId` | Yes | A URI, permanent. This registry registers `urn:car:{namespace}:{name}`. |
 | `name`, `description` | Yes | Plain text |
-| `domains[]` | Yes, at least one | `id`, `name`, `description` |
-| `scope` | Yes | `description`, `limitations[]` and optional `boundaries[]`. An empty `limitations` states that there are none. |
-| `semanticModel` | Yes | `protocol`, `crpVersions[]`, `entryRef`, `endpointIds[]`, `definitionCategories[]` and an optional `index[]` |
-| `mcpEndpoints[]` | Yes, at least one | `id`, `uri` (HTTPS), `transport`, `mcpVersions[]`, `crpVersions[]`, `authentication`, and a `selector` if shared |
+| `domains[]` | Yes, at least one | `id` (a URI, such as `urn:car:domain:security`), `name`, `description`, optional `vocabulary` |
+| `scope` | Yes | `description`, `resourceTypeIds[]` (URIs of the resource types it controls), optional `limitations[]`, `inclusions[]`, `exclusions[]` and `boundaries[]` (`dimension`, `value`) |
+| `semanticModel` | Yes | `protocol: "CRP"`, `discovery` (`uri`, `capabilityId`, `endpointIds[]`), `definitionCategories[]`, `semanticModelVersion` |
+| `capabilities[]` | Yes | Each canonical CRP capability the authority supports or not. `urn:crp:capability:context-graph` and `urn:crp:capability:context-intent` are always declared. |
+| `mcpEndpoints[]` | Yes, at least one | `endpointId`, `uri` (HTTPS), `transport`, `protocolVersions`, `authentication`, `connectionRequirements[]`, `capabilityIds[]` (supported capabilities only), and an `authoritySelector` if shared |
 | `protocolSupport` | Yes | `mcp[]` and `crp[]` versions |
 | `publisher`, `documentation[]`, `resourceReferences[]` | No | Who maintains it and where to read more |
-| `extensions` | No | Namespaced keys, such as `example.com/field` |
+| `extensions` | No | Keys of the form `prefix:name`. `car:definitionIndex` is the publisher's index of its definitions (`id`, `kind`, `name`, `version`, `lifecycle`), used by text search. |
 
 ### Written by the registry
 
 | Field | Content |
 | --- | --- |
 | `version` | A whole number as text, increased at each publication |
-| `status` | `registration` (active, deprecated, withdrawn), `operation` (available, unavailable), and an optional reason, replacement and withdrawal date |
-| `verification[]` | Claim, basis, verifier, dates and the CAD version checked |
-| `origin` | Whether it was registered here or came from another registry, and which one |
-| `lastUpdated` | Time of the last change |
+| `status` | `registration` (pending, active, suspended, deprecated, withdrawn), `operation` (available, unavailable, degraded, unknown), and an optional `statusDescription` |
+| `verification` | `state` (verified while a recorded claim is in force, else not-verified), `verifiedClaims[]`, `verifierId`, `verifiedAt`, `expiresAt` |
+| `createdAt`, `updatedAt` | When the authority was registered, and its last change |
+| `extensions["car:replacedBy"]`, `extensions["car:plannedWithdrawal"]` | The replacement and the planned withdrawal date, when set |
 
-Publishers set `visibility` on the draft, outside the CAD. Reads return it only to the authority’s publishers, reviewers and administrators.
+Publishers set `visibility` on the draft, outside the CAD. REST reads return it only to the authority’s publishers, reviewers and administrators. A withdrawn authority keeps its CAD, but endpoint retrieval offers none of its endpoints.
 
 ## Example: from question to connection
 
@@ -132,9 +139,9 @@ An agent needs the architecture policies that apply to a project.
 
 ```json
 {
-  "query": "architecture policy",
-  "mcpVersion": "2026-07-28",
-  "operation": "available"
+  "textQuery": "architecture policy",
+  "capabilityIds": ["urn:crp:capability:context-resolution"],
+  "protocolRequirements": { "mcp": ["2026-07-28"] }
 }
 ```
 
@@ -142,17 +149,21 @@ An agent needs the architecture policies that apply to a project.
 
 ```json
 {
-  "items": [
+  "results": [
     {
       "authorityId": "urn:car:acme.example:architecture",
-      "name": "Enterprise Architecture Authority",
-      "version": "4",
-      "status": { "registration": "active", "operation": "available" },
-      "verifiedClaims": ["publisher-identity", "endpoint-control"],
-      "matchedOn": ["description", "semanticModel.index"]
+      "representation": "complete",
+      "sourceRegistry": "https://app.contextauthorityregistry.com",
+      "retrievedAt": "2026-12-23T18:00:00.000Z",
+      "cad": {
+        "name": "Enterprise Architecture Authority",
+        "version": "4",
+        "status": { "registration": "active", "operation": "available" },
+        "verification": { "state": "verified", "verifiedClaims": ["publisher-identity", "endpoint-control"] }
+      }
     }
   ],
-  "completeness": "complete"
+  "page": { "pageSize": 25, "hasMore": false }
 }
 ```
 
@@ -163,16 +174,15 @@ The scope claim is not in `verifiedClaims`, so the agent should treat it as decl
 ```json
 {
   "authorityId": "urn:car:acme.example:architecture",
-  "cadVersion": "4",
-  "status": { "registration": "active", "operation": "available" },
+  "retrievedAt": "2026-12-23T18:00:01.000Z",
   "endpoints": [
     {
-      "id": "primary",
+      "endpointId": "primary",
       "uri": "https://context.acme.example/architecture/mcp",
       "transport": "streamable-http",
-      "mcpVersions": ["2026-07-28", "2025-11-25"],
-      "crpVersions": ["0.1"],
-      "authentication": { "type": "oauth2", "scopes": ["architecture.read"] }
+      "protocolVersions": { "mcp": ["2026-07-28", "2025-11-25"], "crp": ["0.1"] },
+      "authentication": { "required": true, "schemes": ["oauth2"] },
+      "connectionRequirements": ["OAuth scopes: architecture.read"]
     }
   ]
 }

@@ -1,0 +1,96 @@
+{
+  "cad": {
+    "authorityId": "urn:car:acme.example:architecture",
+    "name": "Enterprise Architecture Authority",
+    "description": "Architecture decisions, principles and reference architectures that apply to Acme engineering projects.",
+    "domains": [
+      {
+        "id": "architecture",
+        "name": "Architecture",
+        "description": "Architecture decisions, principles and standards"
+      }
+    ],
+    "scope": {
+      "description": "Architecture decisions and principles for every Acme product team.",
+      "limitations": [
+        "Does not cover security controls; see the platform security authority."
+      ],
+      "boundaries": [
+        "Acme engineering"
+      ]
+    },
+    "semanticModel": {
+      "protocol": "CRP",
+      "crpVersions": [
+        "0.1"
+      ],
+      "entryRef": "crp://acme.example/architecture",
+      "endpointIds": [
+        "primary"
+      ],
+      "definitionCategories": [
+        "resource-type",
+        "capability"
+      ],
+      "index": [
+        {
+          "id": "acme.adr",
+          "kind": "resource-type",
+          "name": "Architecture decision record",
+          "version": "1",
+          "lifecycle": "approved"
+        },
+        {
+          "id": "acme.principle",
+          "kind": "resource-type",
+          "name": "Architecture principle",
+          "version": "1",
+          "lifecycle": "approved"
+        },
+        {
+          "id": "acme.review",
+          "kind": "capability",
+          "name": "Architecture review",
+          "version": "1",
+          "lifecycle": "approved"
+        }
+      ]
+    },
+    "mcpEndpoints": [
+      {
+        "id": "primary",
+        "uri": "https://context.acme.example/architecture/mcp",
+        "transport": "streamable-http",
+        "mcpVersions": [
+          "2026-07-28",
+          "2025-11-25"
+        ],
+        "crpVersions": [
+          "0.1"
+        ],
+        "authentication": {
+          "type": "oauth2",
+          "scopes": [
+            "context.read"
+          ]
+        }
+      }
+    ],
+    "protocolSupport": {
+      "mcp": [
+        "2026-07-28",
+        "2025-11-25"
+      ],
+      "crp": [
+        "0.1"
+      ]
+    },
+    "publisher": {
+      "name": "Acme Architecture Office",
+      "contact": "architecture@acme.example"
+    },
+    "documentation": [
+      "https://docs.acme.example/architecture"
+    ]
+  }
+}

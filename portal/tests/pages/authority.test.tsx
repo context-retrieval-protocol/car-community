@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { cad, problem } from "../support/fixtures";
+import { description, problem } from "../support/fixtures";
 import { FakeRegistry } from "../support/fake-registry";
 import { renderRoute } from "../support/render";
 import { viewport } from "../support/setup";
@@ -9,11 +9,12 @@ const ID = "urn:car:acme.example:architecture";
 const PATH = `/authorities/${encodeURIComponent(ID)}`;
 const ONE = /^\/v1\/authorities\/[^/]+$/;
 
-const answering = (body: ReturnType<typeof cad>) => new FakeRegistry().on(ONE, (url) => (decodeURIComponent(url.pathname.split("/")[3] ?? "") === body.authorityId ? { body } : undefined));
+const answering = (body: ReturnType<typeof description>) =>
+  new FakeRegistry().on(ONE, (url) => (decodeURIComponent(url.pathname.split("/")[3] ?? "") === body.cad.authorityId ? { body } : undefined));
 
 describe("Authority overview", () => {
   it("shows the header, the tabs as links, and each section of the board", async () => {
-    renderRoute(PATH, answering(cad()));
+    renderRoute(PATH, answering(description()));
     expect(await screen.findByRole("heading", { level: 1, name: "Enterprise Architecture Authority" })).toBeInTheDocument();
     expect(document.title).toBe("Enterprise Architecture Authority · Context Authority Registry");
     for (const badge of ["Active", "Available", "Version 4"]) expect(screen.getByText(badge)).toBeInTheDocument();
@@ -24,15 +25,15 @@ describe("Authority overview", () => {
 
     expect(screen.getByText("Maintains approved architecture decisions, policies and standards for Acme.")).toBeInTheDocument();
     expect(screen.getAllByText("Does not cover HR, procurement or financial policies.")[0]).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Architecture" })).toHaveAttribute("href", "/?domain=architecture");
+    expect(screen.getByRole("link", { name: "Architecture" })).toHaveAttribute("href", "/?domain=urn%3Acar%3Adomain%3Aarchitecture");
     expect(screen.getByText("Everyone signed in to this registry")).toBeInTheDocument();
-    expect(screen.getByText("Registered here directly")).toBeInTheDocument();
+    expect(await screen.findByText("Registered here directly")).toBeInTheDocument();
     expect(screen.getByText("12 Nov 2026")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "docs.acme.example/architecture" })).toHaveAttribute("href", "https://docs.acme.example/architecture");
   });
 
   it("puts what the publisher declares beside what this registry verified, claim by claim", async () => {
-    renderRoute(PATH, answering(cad()));
+    renderRoute(PATH, answering(description()));
     const table = await screen.findByRole("table", { name: "Claims" });
     const rows = within(table).getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent));
     expect(rows).toEqual([
@@ -48,13 +49,16 @@ describe("Authority overview", () => {
     renderRoute(
       PATH,
       answering(
-        cad({
-          verification: [
-            verified("publisher-identity", "2026-11-12T00:00:00Z", "Newer check"),
-            verified("publisher-identity", "2026-01-01T00:00:00Z", "Older check"),
-            verified("registration-ownership", "2026-11-01T00:00:00Z", "Owner proved control"),
-          ],
-        }),
+        description(
+          {},
+          {
+            verifications: [
+              verified("publisher-identity", "2026-11-12T00:00:00Z", "Newer check"),
+              verified("publisher-identity", "2026-01-01T00:00:00Z", "Older check"),
+              verified("registration-ownership", "2026-11-01T00:00:00Z", "Owner proved control"),
+            ],
+          },
+        ),
       ),
     );
     const table = await screen.findByRole("table", { name: "Claims" });
@@ -74,7 +78,7 @@ describe("Authority overview", () => {
 
   it("shows any other failure with a retry, not as not found", async () => {
     let calls = 0;
-    renderRoute(PATH, new FakeRegistry().on(ONE, () => (++calls === 1 ? { status: 500, body: problem(500, "The registry failed.") } : { body: cad() })));
+    renderRoute(PATH, new FakeRegistry().on(ONE, () => (++calls === 1 ? { status: 500, body: problem(500, "The registry failed.") } : { body: description() })));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The registry failed.");
     expect(screen.queryByText("Authority not found")).toBeNull();
@@ -84,7 +88,7 @@ describe("Authority overview", () => {
 
   it("on a phone, follows the phone board: back link, scope, claims as a list and the endpoint to copy", async () => {
     viewport.phone = true;
-    renderRoute(PATH, answering(cad()));
+    renderRoute(PATH, answering(description()));
     await screen.findByRole("heading", { level: 1, name: "Enterprise Architecture Authority" });
     expect(screen.getAllByRole("link", { name: "Authorities" }).some((link) => link.getAttribute("href") === "/")).toBe(true);
     expect(screen.getAllByText("Declared, not verified")).toHaveLength(3);
@@ -95,25 +99,26 @@ describe("Authority overview", () => {
 });
 
 describe("Withdrawn authority", () => {
-  const withdrawn = cad({
+  const withdrawn = description({
     authorityId: "urn:car:initech.example:legacy-integration",
     name: "Legacy Integration Authority",
-    status: { registration: "withdrawn", operation: "unavailable", reason: "The systems it described were retired.", replacedBy: ID },
-    lastUpdated: "2026-09-30T10:00:00Z",
-    verification: [],
+    status: { registration: "withdrawn", operation: "unavailable", statusDescription: "The systems it described were retired." },
+    extensions: { "car:replacedBy": ID },
+    updatedAt: "2026-09-30T10:00:00Z",
+    verification: { state: "not-verified" },
   });
-  const withdrawnPath = `/authorities/${encodeURIComponent(withdrawn.authorityId)}`;
+  const withdrawnPath = `/authorities/${encodeURIComponent(withdrawn.cad.authorityId)}`;
 
   it("keeps the record for reference, names the replacement and offers no tabs or endpoints", async () => {
     const fake = new FakeRegistry().on(ONE, (url) => {
       const id = decodeURIComponent(url.pathname.split("/")[3] ?? "");
-      return id === withdrawn.authorityId ? { body: withdrawn } : id === ID ? { body: cad() } : undefined;
+      return id === withdrawn.cad.authorityId ? { body: withdrawn } : id === ID ? { body: description() } : undefined;
     });
     renderRoute(withdrawnPath, fake);
     expect(await screen.findByRole("heading", { level: 2, name: "Withdrawn on 30 Sep 2026" })).toBeInTheDocument();
     expect(screen.getByText("The systems it described were retired.")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Replaced by Enterprise Architecture Authority" })).toHaveAttribute("href", PATH);
-    expect(screen.getByText("Removed on withdrawal")).toBeInTheDocument();
+    expect(screen.getByText("No longer offered for connection")).toBeInTheDocument();
     expect(screen.getByText("None")).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Authority" })).toBeNull();
     expect(screen.queryByText("Available")).toBeNull();

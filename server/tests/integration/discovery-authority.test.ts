@@ -19,32 +19,41 @@ beforeAll(async () => {
 afterAll(() => container.close());
 
 describe("GET /v1/authorities/{authorityId} (getAuthority)", () => {
-  it("returns the full current CAD with the fields only the registry writes (F5)", async () => {
+  it("returns the full current CAD with the fields only the registry writes, and where it came from (F5, CAR 13.9.3)", async () => {
     const res = await request(app).get(path(ARCHITECTURE));
     expectContract(res, "getAuthority", 200);
     expect(res.body).toMatchObject({
-      authorityId: ARCHITECTURE,
-      version: "2",
-      description: "Architecture decisions and principles, revised.",
-      status: { registration: "active", operation: "available" },
-      origin: { type: "direct", registry: "localhost" },
-      verification: [],
+      cad: {
+        authorityId: ARCHITECTURE,
+        version: "2",
+        description: "Architecture decisions and principles, revised.",
+        status: { registration: "active", operation: "available" },
+        verification: { state: "not-verified" },
+      },
+      sourceRegistry: "https://registry.test",
+      verification: { state: "not-verified" },
+      verifications: [],
     });
+    expect(Date.parse(res.body.retrievedAt)).not.toBeNaN();
+    expect(Date.parse(res.body.cad.createdAt)).toBeLessThanOrEqual(Date.parse(res.body.cad.updatedAt));
     expect(res.headers.etag).toMatch(/^"2\.\d+"$/);
     expect(res.body.visibility).toBeUndefined();
+  });
+
+  it("finds authorities by any URI identifier, as the specification's requests allow", async () => {
+    expectContract(await request(app).get(path("https://acme.example/authorities/architecture")), "getAuthority", 404);
   });
 
   it("returns an earlier version unchanged (F14)", async () => {
     const res = await request(app).get(path(ARCHITECTURE)).query({ version: "1" });
     expectContract(res, "getAuthority", 200);
-    expect(res.body.version).toBe("1");
-    expect(res.body.description).toBe(exampleAuthorities().find((e) => e.cad.authorityId === ARCHITECTURE)!.cad.description);
+    expect(res.body.cad.version).toBe("1");
+    expect(res.body.cad.description).toBe(exampleAuthorities().find((e) => e.cad.authorityId === ARCHITECTURE)!.cad.description);
   });
 
-  it("answers 404 for a version never published and 400 for one that is not a number", async () => {
+  it("answers 404 for a version never published, whatever its form", async () => {
     expectContract(await request(app).get(path(ARCHITECTURE)).query({ version: "3" }), "getAuthority", 404);
-    const bad = await request(app).get(path(ARCHITECTURE)).query({ version: "latest" });
-    expect(bad.status).toBe(400);
+    expectContract(await request(app).get(path(ARCHITECTURE)).query({ version: "latest" }), "getAuthority", 404);
   });
 
   it("never substitutes another authority: an unknown identifier is not found (F5)", async () => {
@@ -55,7 +64,10 @@ describe("GET /v1/authorities/{authorityId} (getAuthority)", () => {
     const hidden = await request(app).get(path("urn:car:globex.example:payments")).set(AS, as({ role: "reader" }));
     const missing = await request(app).get(path("urn:car:globex.example:nothing")).set(AS, as({ role: "reader" }));
     expectContract(hidden, "getAuthority", 404);
-    expect(hidden.body).toEqual(missing.body);
+    // Only the correlation id differs, as it does between any two requests.
+    const { correlationId: _hidden, ...hiddenProblem } = hidden.body;
+    const { correlationId: _missing, ...missingProblem } = missing.body;
+    expect(hiddenProblem).toEqual(missingProblem);
     const member = await request(app).get(path("urn:car:globex.example:payments")).set(AS, as({ role: "reader", groups: ["payments-engineering"] }));
     expectContract(member, "getAuthority", 200);
     expectContract(await request(app).get(path("urn:car:acme.example:platform-security")), "getAuthority", 404);
@@ -68,11 +80,16 @@ describe("GET /v1/authorities/{authorityId} (getAuthority)", () => {
     expect(publisher.body.visibility).toEqual({ level: "signed-in" });
   });
 
-  it("keeps a withdrawn authority's record but removes its endpoints", async () => {
+  it("keeps a withdrawn authority's record, its status saying so", async () => {
     const res = await request(app).get(path("urn:car:initech.example:legacy-integration"));
     expectContract(res, "getAuthority", 200);
-    expect(res.body.status).toEqual({ registration: "withdrawn", operation: "unavailable", reason: "The systems it described were retired." });
-    expect(res.body.mcpEndpoints).toEqual([]);
+    expect(res.body.cad.status).toEqual({ registration: "withdrawn", operation: "unavailable", statusDescription: "The systems it described were retired." });
+  });
+
+  it("publishes a replacement under the registry's car:replacedBy extension", async () => {
+    const res = await request(app).get(path("urn:car:acme.example:security"));
+    expectContract(res, "getAuthority", 200);
+    expect(res.body.cad.extensions["car:replacedBy"]).toBe("urn:car:acme.example:platform-security");
   });
 
   it("shows declared and verified information apart: only recorded claims appear under verification (F20)", async () => {
@@ -83,11 +100,14 @@ describe("GET /v1/authorities/{authorityId} (getAuthority)", () => {
     try {
       const res = await request(app).get(path(ARCHITECTURE));
       expectContract(res, "getAuthority", 200);
-      expect(res.body.verification).toEqual([
+      expect(res.body.verification).toMatchObject({ state: "verified", verifiedClaims: ["endpoint-control"], verifierId: "registry.test" });
+      expect(res.body.cad.verification).toEqual(res.body.verification);
+      expect(res.body.verifications).toEqual([
         expect.objectContaining({ claim: "endpoint-control", basis: "Answered a challenge at the endpoint.", verifiedBy: "registry.test", cadVersion: "2" }),
       ]);
       const old = await request(app).get(path(ARCHITECTURE)).query({ version: "1" });
-      expect(old.body.verification).toEqual([]);
+      expect(old.body.verification).toEqual({ state: "not-verified" });
+      expect(old.body.verifications).toEqual([]);
     } finally {
       await db.verification.deleteMany();
     }
@@ -122,17 +142,20 @@ describe("GET /v1/authorities/{authorityId}/endpoints (getEndpoints)", () => {
   it("returns transport, versions, sign-in needs and the selector of a shared endpoint (F6)", async () => {
     const res = await request(app).get(`${path("urn:car:globex.example:data-governance")}/endpoints`);
     expectContract(res, "getEndpoints", 200);
-    expect(res.body).toMatchObject({
-      authorityId: "urn:car:globex.example:data-governance",
-      cadVersion: "1",
-      status: { registration: "active", operation: "unavailable" },
-      checks: [],
-    });
+    expect(res.body).toMatchObject({ authorityId: "urn:car:globex.example:data-governance", cadVersion: "1", checks: [] });
+    expect(Date.parse(res.body.retrievedAt)).not.toBeNaN();
     expect(res.body.endpoints[0]).toMatchObject({
+      endpointId: "shared",
       transport: "streamable-http",
-      authentication: { type: "oauth2" },
-      selector: { type: "header", name: "X-Context-Authority", value: "data-governance" },
+      authentication: { required: true, schemes: ["oauth2"] },
+      authoritySelector: { parameter: "X-Context-Authority", location: "header" },
     });
+  });
+
+  it("returns only the endpoints asked for (CAR 13.9.4)", async () => {
+    const res = await request(app).get(`${path("urn:car:globex.example:data-governance")}/endpoints`).query({ endpointId: "elsewhere" });
+    expectContract(res, "getEndpoints", 200);
+    expect(res.body.endpoints).toEqual([]);
   });
 
   it("includes the latest check of each current endpoint, and never one of an endpoint since removed", async () => {

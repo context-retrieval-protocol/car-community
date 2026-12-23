@@ -1,16 +1,19 @@
 # Contracts
 
-The registry's interfaces, as published with the CAR specification. They are the single source of truth: the server's request checks, the MCP tools, the portal's API client and the contract tests all read these files. Nothing here is edited by hand. The specification they belong to is in [docs/specification](../docs/specification/).
+The registry's interfaces. They are the single source of truth: the server's request checks, the MCP tools, the portal's API client and the contract tests all read these files.
 
 | File | What it defines |
 |---|---|
-| [`car-openapi.yaml`](car-openapi.yaml) | The REST API under `/v1` (OpenAPI 3.1, JSON Schema 2020-12) |
-| [`car-mcp-tools.json`](car-mcp-tools.json) | The four read-only MCP tools: `ca_discover`, `ca_describe`, `ca_endpoints`, `ca_list_domains` |
+| [`schemas/`](schemas/) | The CAR specification's JSON Schemas (schema version 0.10): the CAD (`cad.schema.json`), the registry interface (`authority-discovery-*`, `authority-description-*`, `endpoint-retrieval-*`, `registration-*`, `error`) and the registration record. Copied unchanged from the specification; never edited by hand. |
+| [`car-openapi.yaml`](car-openapi.yaml) | The REST API under `/v1` (OpenAPI 3.1, JSON Schema 2020-12). It refers to the schemas above as `./schemas/<file>#<pointer>` and adds only this registry's own operations and fields. |
+| [`car-mcp-tools.json`](car-mcp-tools.json) | The four read-only MCP tools, `ca_discover`, `ca_describe`, `ca_endpoints` and `ca_list_domains`, each bound to its CAR operation and using the specification's request and response schemas. |
 
-To take a new version, run:
+The service resolves each schema by its `$id`, so the files are read unchanged. The TypeScript type generator cannot follow those references, so `scripts/bundle-contracts.mjs` writes a self-contained copy for it at build time (not committed).
+
+To take a new version of the specification's schemas, run:
 
 ```bash
-npm run contracts:sync -- <folder holding the new files>
+npm run contracts:sync -- <folder holding the specification's *.schema.json files>
 ```
 
-The script copies both files, checks that they parse and that every operation has an `operationId`, and lists what changed.
+The script copies them into `schemas/`, checks that each has an `$id` and compiles, refuses a set that lacks a schema the contract refers to, and lists what changed. A new `$id` is a new schema version (CAR section 22): update the references in the two contract files to match.

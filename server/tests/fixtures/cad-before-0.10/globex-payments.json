@@ -1,0 +1,67 @@
+{
+  "cad": {
+    "authorityId": "urn:car:globex.example:payments",
+    "name": "Payments Rules Authority",
+    "description": "Payment flows, limits and settlement rules for Globex payment services.",
+    "domains": [
+      {
+        "id": "payments",
+        "name": "Payments",
+        "description": "Payment processing and its rules"
+      }
+    ],
+    "scope": {
+      "description": "Rules for Globex payment services.",
+      "limitations": [
+        "Does not cover card scheme rules."
+      ]
+    },
+    "semanticModel": {
+      "protocol": "CRP",
+      "crpVersions": [
+        "0.1"
+      ],
+      "entryRef": "crp://globex.example/payments",
+      "endpointIds": [
+        "primary"
+      ],
+      "definitionCategories": [
+        "resource-type",
+        "capability"
+      ]
+    },
+    "mcpEndpoints": [
+      {
+        "id": "primary",
+        "uri": "https://context.globex.example/payments/mcp",
+        "transport": "streamable-http",
+        "mcpVersions": [
+          "2026-07-28"
+        ],
+        "crpVersions": [
+          "0.1"
+        ],
+        "authentication": {
+          "type": "oauth2",
+          "scopes": [
+            "context.read"
+          ]
+        }
+      }
+    ],
+    "protocolSupport": {
+      "mcp": [
+        "2026-07-28"
+      ],
+      "crp": [
+        "0.1"
+      ]
+    }
+  },
+  "visibility": {
+    "level": "groups",
+    "groups": [
+      "payments-engineering"
+    ]
+  }
+}

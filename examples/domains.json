@@ -1,26 +1,26 @@
 [
   {
-    "id": "architecture",
+    "id": "urn:car:domain:architecture",
     "name": "Architecture",
     "description": "Architecture decisions, principles and standards"
   },
   {
-    "id": "security",
+    "id": "urn:car:domain:security",
     "name": "Security",
     "description": "Security policies and controls"
   },
   {
-    "id": "data",
+    "id": "urn:car:domain:data",
     "name": "Data",
     "description": "Data governance, ownership and quality"
   },
   {
-    "id": "payments",
+    "id": "urn:car:domain:payments",
     "name": "Payments",
     "description": "Payment processing and its rules"
   },
   {
-    "id": "operations",
+    "id": "urn:car:domain:operations",
     "name": "Operations",
     "description": "Running services in production"
   }

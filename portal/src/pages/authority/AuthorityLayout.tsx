@@ -14,15 +14,16 @@ import { WithdrawnAuthority } from "./WithdrawnAuthority";
 export function AuthorityLayout() {
   const { authorityId = "" } = useParams();
   const query = useAuthority(authorityId);
-  useDocumentTitle(query.data?.name ?? (query.error instanceof ApiError && query.error.isNotFound ? "Authority not found" : undefined));
+  useDocumentTitle(query.data?.cad.name ?? (query.error instanceof ApiError && query.error.isNotFound ? "Authority not found" : undefined));
 
   if (query.isPending) return <LoadingState label="Loading the authority" lines={5} />;
   if (query.error) {
     if (query.error instanceof ApiError && query.error.isNotFound) return <AuthorityNotFound authorityId={authorityId} />;
     return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   }
-  const authority = query.data;
-  if (authority.status.registration === "withdrawn") return <WithdrawnAuthority authority={authority} />;
+  const description = query.data;
+  const authority = description.cad;
+  if (authority.status.registration === "withdrawn") return <WithdrawnAuthority description={description} />;
 
   return (
     <>
@@ -37,7 +38,7 @@ export function AuthorityLayout() {
           { to: authorityPath(authorityId, "description"), label: "Description (JSON)" },
         ]}
       />
-      <Outlet context={authority} />
+      <Outlet context={description} />
     </>
   );
 }

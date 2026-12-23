@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Context Authority Registry API
-  version: 1.0.0-draft.1
-  description: REST interface for the portal and automation. Agents use the MCP server at /mcp. Implements CAR Working
-    Draft 0.3.
+  version: 1.0.0-draft.2
+  description: REST interface for the portal and automation. Agents use the MCP server at /mcp. Implements the CAR
+    specification; the CAD and the discovery, description and endpoint payloads use its JSON Schemas (contracts/schemas,
+    version 0.10).
 servers:
 - url: https://car.example.com
 tags:
@@ -18,8 +19,9 @@ paths:
       tags:
       - Discovery
       summary: Find authorities
-      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is
-        on.'
+      description: "Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is on. The REST
+        form of ca.discover: within one repeated parameter any value matches; different parameters must all match.
+        Without criteria it lists every authority the caller can see (the portal's browse)."
       responses:
         '200':
           description: Success
@@ -37,29 +39,77 @@ paths:
         required: false
         schema:
           type: string
-          maxLength: 200
-        description: Text in name, description, scope or definition index.
-      - name: domain
-        in: query
-        required: false
-        schema:
-          type: string
-        description: Domain identifier.
+          minLength: 1
+          maxLength: 4096
+        description: 'textQuery: text in name, description, scope or definition index.'
       - name: authorityId
         in: query
         required: false
         schema:
-          $ref: '#/components/schemas/AuthorityId'
+          type: array
+          items:
+            type: string
+            format: uri
+          uniqueItems: true
+        description: authorityIds
+      - name: domain
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            format: uri
+          uniqueItems: true
+        description: 'domains: Information Domain identifiers.'
+      - name: resourceType
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            format: uri
+          uniqueItems: true
+        description: 'resourceTypeIds: matched against scope.resourceTypeIds.'
+      - name: relationshipType
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            format: uri
+          uniqueItems: true
+        description: 'relationshipTypeIds: matched against the car:definitionIndex extension.'
+      - name: capability
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            format: uri
+          uniqueItems: true
+        description: 'capabilityIds: capabilities declared as supported.'
       - name: mcpVersion
         in: query
         required: false
         schema:
-          type: string
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+        description: 'protocolRequirements.mcp: any of these MCP versions.'
       - name: crpVersion
         in: query
         required: false
         schema:
-          type: string
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+        description: 'protocolRequirements.crp: any of these CRP versions.'
       - name: registration
         in: query
         required: false
@@ -68,28 +118,61 @@ paths:
           items:
             type: string
             enum:
+            - pending
             - active
+            - suspended
             - deprecated
             - withdrawn
-        description: Defaults to active and deprecated.
+          uniqueItems: true
+        description: registrationStatuses. Defaults to active and deprecated.
+      - name: verification
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - not-verified
+            - pending
+            - verified
+            - rejected
+            - expired
+          uniqueItems: true
+        description: verificationStates.
       - name: operation
         in: query
         required: false
         schema:
-          type: string
-          enum:
-          - available
-          - unavailable
+          type: array
+          items:
+            type: string
+            enum:
+            - available
+            - unavailable
+            - degraded
+            - unknown
+          uniqueItems: true
+        description: Operational status. REST only.
       - name: definitionCategory
         in: query
         required: false
         schema:
           type: string
+          enum:
+          - resource-type
+          - relationship-type
+          - capability
+          - schema
+          - vocabulary
+          - extension
+        description: REST only.
       - name: verifiedClaim
         in: query
         required: false
         schema:
           type: string
+        description: A claim the registry verified. REST only.
       - name: sort
         in: query
         required: false
@@ -97,7 +180,7 @@ paths:
           type: string
           enum:
           - name
-          - -lastUpdated
+          - -updatedAt
           default: name
       - name: limit
         in: query
@@ -105,13 +188,17 @@ paths:
         schema:
           type: integer
           minimum: 1
-          maximum: 100
+          maximum: 200
           default: 25
+        description: page.pageSize
       - name: cursor
         in: query
         required: false
         schema:
           type: string
+          minLength: 1
+          maxLength: 4096
+        description: page.cursor
       security:
       - {}
       - oidc:
@@ -122,15 +209,14 @@ paths:
       tags:
       - Discovery
       summary: Get one description, current or by version
-      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is
-        on.'
+      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is on.'
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Cad'
+                $ref: '#/components/schemas/AuthorityDescription'
           headers:
             ETag:
               schema:
@@ -144,13 +230,14 @@ paths:
         in: path
         required: true
         schema:
-          $ref: '#/components/schemas/AuthorityId'
+          $ref: '#/components/schemas/AuthorityRef'
         description: Percent-encode the URN.
       - name: version
         in: query
         required: false
         schema:
           type: string
+          minLength: 1
       security:
       - {}
       - oidc:
@@ -161,8 +248,7 @@ paths:
       tags:
       - Discovery
       summary: Get connection details
-      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is
-        on.'
+      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is on.'
       responses:
         '200':
           description: Success
@@ -179,8 +265,18 @@ paths:
         in: path
         required: true
         schema:
-          $ref: '#/components/schemas/AuthorityId'
+          $ref: '#/components/schemas/AuthorityRef'
         description: Percent-encode the URN.
+      - name: endpointId
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+        description: 'endpointIds: only these endpoints.'
       security:
       - {}
       - oidc:
@@ -191,8 +287,7 @@ paths:
       tags:
       - Discovery
       summary: List published versions
-      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is
-        on.'
+      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is on.'
       responses:
         '200':
           description: Success
@@ -209,7 +304,7 @@ paths:
         in: path
         required: true
         schema:
-          $ref: '#/components/schemas/AuthorityId'
+          $ref: '#/components/schemas/AuthorityRef'
         description: Percent-encode the URN.
       - name: limit
         in: query
@@ -234,8 +329,7 @@ paths:
       tags:
       - Discovery
       summary: List domains
-      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is
-        on.'
+      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is on.'
       responses:
         '200':
           description: Success
@@ -329,12 +423,12 @@ paths:
                 type: string
         '400':
           $ref: '#/components/responses/E400'
-        '409':
-          $ref: '#/components/responses/E409'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
         '429':
           $ref: '#/components/responses/E429'
       requestBody:
@@ -364,12 +458,12 @@ paths:
             ETag:
               schema:
                 type: string
-        '404':
-          $ref: '#/components/responses/E404'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -401,16 +495,16 @@ paths:
                 type: string
         '400':
           $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
         '404':
           $ref: '#/components/responses/E404'
         '409':
           $ref: '#/components/responses/E409'
         '412':
           $ref: '#/components/responses/E412'
-        '401':
-          $ref: '#/components/responses/E401'
-        '403':
-          $ref: '#/components/responses/E403'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -444,14 +538,14 @@ paths:
       responses:
         '204':
           description: Success
-        '404':
-          $ref: '#/components/responses/E404'
-        '409':
-          $ref: '#/components/responses/E409'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -478,12 +572,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CheckReport'
-        '404':
-          $ref: '#/components/responses/E404'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -510,6 +604,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Draft'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
         '404':
           $ref: '#/components/responses/E404'
         '409':
@@ -518,10 +616,6 @@ paths:
           $ref: '#/components/responses/E412'
         '422':
           $ref: '#/components/responses/E422'
-        '401':
-          $ref: '#/components/responses/E401'
-        '403':
-          $ref: '#/components/responses/E403'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -554,6 +648,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Cad'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
         '404':
           $ref: '#/components/responses/E404'
         '409':
@@ -562,10 +660,6 @@ paths:
           $ref: '#/components/responses/E412'
         '422':
           $ref: '#/components/responses/E422'
-        '401':
-          $ref: '#/components/responses/E401'
-        '403':
-          $ref: '#/components/responses/E403'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -604,16 +698,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Draft'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
         '404':
           $ref: '#/components/responses/E404'
         '409':
           $ref: '#/components/responses/E409'
         '412':
           $ref: '#/components/responses/E412'
-        '401':
-          $ref: '#/components/responses/E401'
-        '403':
-          $ref: '#/components/responses/E403'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -652,6 +746,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Cad'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
         '404':
           $ref: '#/components/responses/E404'
         '409':
@@ -660,10 +758,6 @@ paths:
           $ref: '#/components/responses/E412'
         '422':
           $ref: '#/components/responses/E422'
-        '401':
-          $ref: '#/components/responses/E401'
-        '403':
-          $ref: '#/components/responses/E403'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -671,7 +765,7 @@ paths:
         in: path
         required: true
         schema:
-          $ref: '#/components/schemas/AuthorityId'
+          $ref: '#/components/schemas/AuthorityRef'
         description: Percent-encode the URN.
       - name: If-Match
         in: header
@@ -702,12 +796,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EndpointList'
-        '404':
-          $ref: '#/components/responses/E404'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -715,7 +809,7 @@ paths:
         in: path
         required: true
         schema:
-          $ref: '#/components/schemas/AuthorityId'
+          $ref: '#/components/schemas/AuthorityRef'
         description: Percent-encode the URN.
       security:
       - oidc:
@@ -736,12 +830,12 @@ paths:
                 $ref: '#/components/schemas/Verification'
         '400':
           $ref: '#/components/responses/E400'
-        '404':
-          $ref: '#/components/responses/E404'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -749,7 +843,7 @@ paths:
         in: path
         required: true
         schema:
-          $ref: '#/components/schemas/AuthorityId'
+          $ref: '#/components/schemas/AuthorityRef'
         description: Percent-encode the URN.
       requestBody:
         required: true
@@ -770,12 +864,12 @@ paths:
       responses:
         '204':
           description: Success
-        '404':
-          $ref: '#/components/responses/E404'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -783,7 +877,7 @@ paths:
         in: path
         required: true
         schema:
-          $ref: '#/components/schemas/AuthorityId'
+          $ref: '#/components/schemas/AuthorityRef'
         description: Percent-encode the URN.
       - name: verificationId
         in: path
@@ -846,12 +940,12 @@ paths:
                 $ref: '#/components/schemas/Namespace'
         '400':
           $ref: '#/components/responses/E400'
-        '409':
-          $ref: '#/components/responses/E409'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
         '429':
           $ref: '#/components/responses/E429'
       requestBody:
@@ -877,12 +971,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Namespace'
-        '404':
-          $ref: '#/components/responses/E404'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -908,7 +1002,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Domain'
+                $ref: '#/components/schemas/InformationDomain'
         '400':
           $ref: '#/components/responses/E400'
         '401':
@@ -928,7 +1022,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Domain'
+              $ref: '#/components/schemas/InformationDomain'
       security:
       - oidc:
         - car.admin
@@ -984,12 +1078,12 @@ paths:
                 $ref: '#/components/schemas/RoleAssignment'
         '400':
           $ref: '#/components/responses/E400'
-        '409':
-          $ref: '#/components/responses/E409'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
         '429':
           $ref: '#/components/responses/E429'
       requestBody:
@@ -1011,14 +1105,14 @@ paths:
       responses:
         '204':
           description: Success
-        '404':
-          $ref: '#/components/responses/E404'
-        '409':
-          $ref: '#/components/responses/E409'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -1144,12 +1238,12 @@ paths:
                 type: string
         '400':
           $ref: '#/components/responses/E400'
-        '412':
-          $ref: '#/components/responses/E412'
         '401':
           $ref: '#/components/responses/E401'
         '403':
           $ref: '#/components/responses/E403'
+        '412':
+          $ref: '#/components/responses/E412'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -1168,6 +1262,27 @@ paths:
       security:
       - oidc:
         - car.admin
+  /v1/registry:
+    get:
+      operationId: getRegistryInfo
+      tags:
+      - Discovery
+      summary: Describe this registry
+      description: 'Minimum role: reader, or none when anonymous discovery is on. The schema identifiers the registry supports
+        and how each CAR operation is bound.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistryInfo'
+        '429':
+          $ref: '#/components/responses/E429'
+      security:
+      - {}
+      - oidc:
+        - car.read
 components:
   securitySchemes:
     oidc:
@@ -1228,214 +1343,9 @@ components:
       pattern: ^urn:car:[a-z0-9]([a-z0-9.-]*[a-z0-9])?:[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$
       examples:
       - urn:car:acme.example:architecture
-    Domain:
-      type: object
-      required:
-      - id
-      - name
-      properties:
-        id:
-          type: string
-          minLength: 1
-          maxLength: 200
-        name:
-          type: string
-          minLength: 1
-          maxLength: 120
-        description:
-          type: string
-          maxLength: 1000
-      additionalProperties: false
-    Scope:
-      type: object
-      required:
-      - description
-      - limitations
-      properties:
-        description:
-          type: string
-          minLength: 1
-          maxLength: 4000
-        limitations:
-          type: array
-          items:
-            type: string
-            maxLength: 1000
-          description: Material exclusions. Send an empty array to state that there are none.
-        boundaries:
-          type: array
-          items:
-            type: string
-            maxLength: 1000
-          description: Organizations, regions or environments the scope is limited to.
-      additionalProperties: false
-    DefinitionSummary:
-      type: object
-      required:
-      - id
-      - kind
-      - name
-      - version
-      - lifecycle
-      properties:
-        id:
-          type: string
-          maxLength: 500
-        kind:
-          type: string
-          enum:
-          - resource-type
-          - relationship-type
-          - capability
-        name:
-          type: string
-          maxLength: 200
-        version:
-          type: string
-          maxLength: 50
-        lifecycle:
-          type: string
-          maxLength: 50
-          description: The authority's own lifecycle term.
-      additionalProperties: false
-    SemanticModel:
-      type: object
-      required:
-      - protocol
-      - crpVersions
-      - entryRef
-      - endpointIds
-      - definitionCategories
-      properties:
-        protocol:
-          const: CRP
-        crpVersions:
-          type: array
-          items:
-            type: string
-          minItems: 1
-        entryRef:
-          type: string
-          minLength: 1
-          maxLength: 2048
-          description: CRP reference where a consumer starts reading the model. Format to be fixed by CRP.
-        endpointIds:
-          type: array
-          items:
-            type: string
-          minItems: 1
-        definitionCategories:
-          type: array
-          items:
-            type: string
-          minItems: 1
-        index:
-          type: array
-          items:
-            $ref: '#/components/schemas/DefinitionSummary'
-          maxItems: 1000
-          description: Optional publisher-supplied summary for search. Never a substitute for the definitions.
-      additionalProperties: false
-    Selector:
-      type: object
-      required:
-      - type
-      - name
-      - value
-      properties:
-        type:
-          type: string
-          enum:
-          - header
-          - meta
-        name:
-          type: string
-          maxLength: 200
-        value:
-          type: string
-          maxLength: 500
-      additionalProperties: false
+      description: "This registry's identifier format, urn:car:<namespace>:<name>: the rule a new registration must follow."
     McpEndpoint:
-      type: object
-      required:
-      - id
-      - uri
-      - transport
-      - mcpVersions
-      - crpVersions
-      - authentication
-      properties:
-        id:
-          type: string
-          pattern: ^[a-z0-9-]{1,40}$
-        name:
-          type: string
-          maxLength: 120
-        uri:
-          type: string
-          format: uri
-          pattern: ^https://
-          maxLength: 2048
-        transport:
-          type: string
-          enum:
-          - streamable-http
-        mcpVersions:
-          type: array
-          items:
-            type: string
-          minItems: 1
-        crpVersions:
-          type: array
-          items:
-            type: string
-          minItems: 1
-        authentication:
-          type: object
-          required:
-          - type
-          properties:
-            type:
-              type: string
-              enum:
-              - none
-              - oauth2
-              - mtls
-            scopes:
-              type: array
-              items:
-                type: string
-            documentation:
-              type: string
-              format: uri
-              maxLength: 2048
-          additionalProperties: false
-        selector:
-          $ref: '#/components/schemas/Selector'
-          description: Required when the endpoint serves several authorities.
-        capabilities:
-          type: array
-          items:
-            type: string
-          description: Definition identifiers available only here, if they differ from the authority as a whole.
-      additionalProperties: false
-    ProtocolSupport:
-      type: object
-      required:
-      - mcp
-      - crp
-      properties:
-        mcp:
-          type: array
-          items:
-            type: string
-          minItems: 1
-        crp:
-          type: array
-          items:
-            type: string
-          minItems: 1
-      additionalProperties: false
+      $ref: ./schemas/cad.schema.json#/$defs/mcpEndpoint
     Visibility:
       type: object
       required:
@@ -1452,75 +1362,6 @@ components:
           items:
             type: string
       additionalProperties: false
-    CadInput:
-      type: object
-      required:
-      - authorityId
-      - name
-      - description
-      - domains
-      - scope
-      - semanticModel
-      - mcpEndpoints
-      - protocolSupport
-      properties:
-        authorityId:
-          $ref: '#/components/schemas/AuthorityId'
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        description:
-          type: string
-          minLength: 1
-          maxLength: 4000
-        domains:
-          type: array
-          items:
-            $ref: '#/components/schemas/Domain'
-          minItems: 1
-        scope:
-          $ref: '#/components/schemas/Scope'
-        semanticModel:
-          $ref: '#/components/schemas/SemanticModel'
-        mcpEndpoints:
-          type: array
-          items:
-            $ref: '#/components/schemas/McpEndpoint'
-          minItems: 1
-        protocolSupport:
-          $ref: '#/components/schemas/ProtocolSupport'
-        publisher:
-          type: object
-          required:
-          - name
-          properties:
-            name:
-              type: string
-              maxLength: 200
-            contact:
-              type: string
-              maxLength: 320
-          additionalProperties: false
-        documentation:
-          type: array
-          items:
-            type: string
-            format: uri
-            maxLength: 2048
-        resourceReferences:
-          type: array
-          items:
-            type: string
-            format: uri
-            maxLength: 2048
-        extensions:
-          type: object
-          description: Keys must be namespaced, for example example.com/field.
-          propertyNames:
-            pattern: ^[a-z0-9.-]+/[A-Za-z0-9._-]+$
-      additionalProperties: false
-      description: What a publisher writes.
     Verification:
       type: object
       required:
@@ -1567,7 +1408,9 @@ components:
         registration:
           type: string
           enum:
+          - pending
           - active
+          - suspended
           - deprecated
           - withdrawn
         operation:
@@ -1575,217 +1418,53 @@ components:
           enum:
           - available
           - unavailable
-        reason:
+          - degraded
+          - unknown
+        statusDescription:
           type: string
-          maxLength: 2000
+          maxLength: 2048
         replacedBy:
-          $ref: '#/components/schemas/AuthorityId'
+          $ref: '#/components/schemas/AuthorityRef'
         plannedWithdrawal:
           type: string
           format: date
       additionalProperties: false
-    Origin:
-      type: object
-      required:
-      - type
-      - registry
-      properties:
-        type:
-          type: string
-          enum:
-          - direct
-          - aggregated
-        registry:
-          type: string
-        retrievedAt:
-          type: string
-          format: date-time
-      additionalProperties: false
+      description: A status change. replacedBy and plannedWithdrawal are published under the CAD's extensions as
+        car:replacedBy and car:plannedWithdrawal.
     Cad:
-      type: object
-      required:
-      - authorityId
-      - name
-      - description
-      - domains
-      - scope
-      - semanticModel
-      - mcpEndpoints
-      - protocolSupport
-      - version
-      - status
-      - lastUpdated
-      - verification
-      - origin
-      properties:
-        authorityId:
-          $ref: '#/components/schemas/AuthorityId'
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        description:
-          type: string
-          minLength: 1
-          maxLength: 4000
-        domains:
-          type: array
-          items:
-            $ref: '#/components/schemas/Domain'
-          minItems: 1
-        scope:
-          $ref: '#/components/schemas/Scope'
-        semanticModel:
-          $ref: '#/components/schemas/SemanticModel'
-        mcpEndpoints:
-          type: array
-          items:
-            $ref: '#/components/schemas/McpEndpoint'
-          description: Empty only when the registration is withdrawn.
-        protocolSupport:
-          $ref: '#/components/schemas/ProtocolSupport'
-        publisher:
-          type: object
-          required:
-          - name
-          properties:
-            name:
-              type: string
-              maxLength: 200
-            contact:
-              type: string
-              maxLength: 320
-          additionalProperties: false
-        documentation:
-          type: array
-          items:
-            type: string
-            format: uri
-            maxLength: 2048
-        resourceReferences:
-          type: array
-          items:
-            type: string
-            format: uri
-            maxLength: 2048
-        extensions:
-          type: object
-          description: Keys must be namespaced, for example example.com/field.
-          propertyNames:
-            pattern: ^[a-z0-9.-]+/[A-Za-z0-9._-]+$
-        version:
-          type: string
-          pattern: ^[1-9][0-9]*$
-        status:
-          $ref: '#/components/schemas/Status'
-        lastUpdated:
-          type: string
-          format: date-time
-        verification:
-          type: array
-          items:
-            $ref: '#/components/schemas/Verification'
-        origin:
-          $ref: '#/components/schemas/Origin'
-        visibility:
-          $ref: '#/components/schemas/Visibility'
-          description: Returned only to publishers of this authority, reviewers and administrators.
-      additionalProperties: false
-      description: 'What the registry returns: CadInput plus fields only the registry writes.'
-      allOf:
-      - if:
-          properties:
-            status:
-              properties:
-                registration:
-                  enum:
-                  - active
-                  - deprecated
-        then:
-          properties:
-            mcpEndpoints:
-              minItems: 1
-    AuthoritySummary:
-      type: object
-      required:
-      - authorityId
-      - name
-      - description
-      - domains
-      - scope
-      - version
-      - status
-      - semanticModel
-      - verifiedClaims
-      - origin
-      - cadRef
-      properties:
-        authorityId:
-          $ref: '#/components/schemas/AuthorityId'
-        name:
-          type: string
-        description:
-          type: string
-        domains:
-          type: array
-          items:
-            $ref: '#/components/schemas/Domain'
-        scope:
-          $ref: '#/components/schemas/Scope'
-        version:
-          type: string
-        status:
-          $ref: '#/components/schemas/Status'
-        semanticModel:
-          $ref: '#/components/schemas/SemanticModel'
-        verifiedClaims:
-          type: array
-          items:
-            type: string
-        origin:
-          $ref: '#/components/schemas/Origin'
-        matchedOn:
-          type: array
-          items:
-            type: string
-          description: CAD fields that matched the text search.
-        cadRef:
-          type: string
-          format: uri
-          maxLength: 2048
-      additionalProperties: false
+      $ref: ./schemas/cad.schema.json
     AuthorityPage:
       type: object
       required:
-      - items
-      - completeness
+      - results
+      - page
       properties:
-        items:
+        results:
+          $ref: ./schemas/authority-discovery-response.schema.json#/properties/results
+        page:
+          $ref: ./schemas/authority-discovery-response.schema.json#/$defs/pageResponse
+        warnings:
           type: array
           items:
-            $ref: '#/components/schemas/AuthoritySummary'
-        completeness:
-          type: string
-          enum:
-          - complete
-          - partial
-        nextCursor:
-          type: string
-          description: Present exactly when completeness is partial.
+            type: string
+            minLength: 1
         total:
           type: integer
           minimum: 0
-          description: Number of matches the caller can see.
+          description: Number of matches the caller can see. REST only.
       additionalProperties: false
+      description: The specification's discovery response, with the number of matches added.
     DomainEntry:
       type: object
       required:
       - id
       - name
+      - description
       - authorityCount
       properties:
         id:
           type: string
+          format: uri
         name:
           type: string
         description:
@@ -1843,25 +1522,28 @@ components:
       type: object
       required:
       - authorityId
-      - cadVersion
-      - status
       - endpoints
+      - retrievedAt
       properties:
         authorityId:
-          $ref: '#/components/schemas/AuthorityId'
-        cadVersion:
-          type: string
-        status:
-          $ref: '#/components/schemas/Status'
+          $ref: '#/components/schemas/AuthorityRef'
         endpoints:
           type: array
           items:
             $ref: '#/components/schemas/McpEndpoint'
+        retrievedAt:
+          type: string
+          format: date-time
+        cadVersion:
+          type: string
+          description: REST only.
         checks:
           type: array
           items:
             $ref: '#/components/schemas/EndpointCheck'
+          description: REST only.
       additionalProperties: false
+      description: The specification's endpoint response, with the CAD version and the latest endpoint checks added.
     VersionEntry:
       type: object
       required:
@@ -1965,6 +1647,7 @@ components:
           description: Published version this draft changes. Absent for a new authority.
         cad:
           type: object
+          description: A CAD that may still be incomplete.
         visibility:
           $ref: '#/components/schemas/Visibility'
         checks:
@@ -2255,7 +1938,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CheckResult'
-      description: RFC 9457 problem details.
+        carCode:
+          type: string
+          enum:
+          - invalid-request
+          - invalid-cad
+          - authority-not-found
+          - registration-conflict
+          - version-conflict
+          - publisher-unauthorized
+          - operation-not-supported
+          - registry-unavailable
+          - internal-error
+          description: The CAR error code.
+        retryable:
+          type: boolean
+        correlationId:
+          type: string
+      description: RFC 9457 problem details, carrying the CAR error code, retryable and correlationId.
     ReviewNote:
       type: object
       required: []
@@ -2305,4 +2005,90 @@ components:
           type: integer
           minimum: 0
           description: Number of matches the caller can see.
+      additionalProperties: false
+    AuthorityRef:
+      $ref: ./schemas/cad.schema.json#/$defs/authorityId
+      description: A Context Authority identifier (any URI). Percent-encode it in a path.
+    InformationDomain:
+      $ref: ./schemas/cad.schema.json#/$defs/informationDomain
+    CadVerification:
+      $ref: ./schemas/cad.schema.json#/$defs/verification
+    CarError:
+      $ref: ./schemas/error.schema.json
+    AuthorityDescription:
+      type: object
+      required:
+      - cad
+      - sourceRegistry
+      - retrievedAt
+      properties:
+        cad:
+          $ref: '#/components/schemas/Cad'
+        sourceRegistry:
+          type: string
+          format: uri
+        retrievedAt:
+          type: string
+          format: date-time
+        verification:
+          $ref: '#/components/schemas/CadVerification'
+        verifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Verification'
+          description: The verification records behind verification, with their basis. REST only.
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+          description: Returned only to publishers of this authority, reviewers and administrators. REST only.
+      additionalProperties: false
+      description: The specification's description response, with the registry's verification records and the visibility
+        setting added.
+    RegistryInfo:
+      type: object
+      required:
+      - registryId
+      - name
+      - specification
+      - schemas
+      - operations
+      properties:
+        registryId:
+          type: string
+          format: uri
+        name:
+          type: string
+        specification:
+          type: object
+          required:
+          - name
+          - schemaVersion
+          properties:
+            name:
+              const: CAR
+            schemaVersion:
+              type: string
+          additionalProperties: false
+        schemas:
+          type: array
+          items:
+            type: string
+            format: uri
+          description: The schema identifiers this registry supports (CAR section 22).
+        operations:
+          type: array
+          items:
+            type: object
+            required:
+            - operation
+            - tool
+            - restOperation
+            properties:
+              operation:
+                type: string
+              tool:
+                type: string
+              restOperation:
+                type: string
+            additionalProperties: false
+          description: 'How each logical CAR operation is bound: its MCP tool and its REST operation.'
       additionalProperties: false

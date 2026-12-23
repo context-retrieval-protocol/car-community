@@ -6,10 +6,11 @@ import { Section } from "@/components/common/layout/Section";
 import { NotVerified, VerifiedMark } from "@/components/common/status/VerifiedMark";
 import { formatDate } from "@/lib/format";
 import { authoritiesPath } from "@/lib/paths";
+import { useRegistryInfo } from "@/hooks/use-registry";
 import { origin, visibility } from "@/lib/registry-labels";
-import type { Cad } from "@/services/registry.service";
+import type { AuthorityDescription, Cad } from "@/services/registry.service";
 import { type ClaimRow, claimRows } from "./claims";
-import { useCurrentAuthority } from "./use-authority-context";
+import { useCurrentDescription } from "./use-authority-context";
 
 const CLAIM_COLUMNS: DataColumn<ClaimRow>[] = [
   { id: "claim", header: "Claim", width: "20%", cell: (row) => row.label },
@@ -31,7 +32,12 @@ function lines(values: string[] | undefined) {
   ));
 }
 
-function Desktop({ authority }: { authority: Cad }) {
+/** A scope boundary as one line: "organization: Acme engineering". */
+const boundary = (b: NonNullable<Cad["scope"]["boundaries"]>[number]) => `${b.dimension}: ${b.value}`;
+
+function Desktop({ description }: { description: AuthorityDescription }) {
+  const authority = description.cad;
+  const registryId = useRegistryInfo().data?.registryId;
   return (
     <div className="hidden flex-col gap-6 md:flex">
       <Section title="About">
@@ -42,7 +48,7 @@ function Desktop({ authority }: { authority: Cad }) {
           fields={[
             { label: "Covers", value: authority.scope.description },
             { label: "Does not cover", value: lines(authority.scope.limitations) },
-            ...(authority.scope.boundaries?.length ? [{ label: "Boundaries", value: lines(authority.scope.boundaries) }] : []),
+            ...(authority.scope.boundaries?.length ? [{ label: "Boundaries", value: lines(authority.scope.boundaries.map(boundary)) }] : []),
             {
               label: authority.domains.length === 1 ? "Domain" : "Domains",
               value: authority.domains.map((domain, index) => (
@@ -58,24 +64,24 @@ function Desktop({ authority }: { authority: Cad }) {
         />
       </Section>
       <Section title="Claims" description="Registration records what a publisher declares. Only the right-hand column has been checked.">
-        <DataTable label="Claims" columns={CLAIM_COLUMNS} rows={claimRows(authority)} rowKey={(row) => row.claim} />
+        <DataTable label="Claims" columns={CLAIM_COLUMNS} rows={claimRows(description)} rowKey={(row) => row.claim} />
       </Section>
       <Section title="Registration">
         <FieldList
           fields={[
             { label: "Publisher", value: authority.publisher?.name ?? "Not declared" },
-            { label: "Visible to", value: visibility(authority.visibility) },
-            { label: "Source", value: origin(authority.origin) },
-            { label: "Last updated", value: formatDate(authority.lastUpdated) },
+            { label: "Visible to", value: visibility(description.visibility) },
+            { label: "Source", value: origin(description.sourceRegistry, registryId) },
+            { label: "Last updated", value: formatDate(authority.updatedAt ?? description.retrievedAt) },
             ...(authority.documentation?.length
               ? [
                   {
                     label: "Documentation",
-                    value: authority.documentation.map((url, index) => (
-                      <span key={url}>
+                    value: authority.documentation.map((doc, index) => (
+                      <span key={doc.uri}>
                         {index > 0 && <br />}
-                        <a href={url} rel="noreferrer">
-                          {url.replace(/^https?:\/\//, "")}
+                        <a href={doc.uri} rel="noreferrer">
+                          {doc.title ?? doc.uri.replace(/^https?:\/\//, "")}
                         </a>
                       </span>
                     )),
@@ -90,14 +96,15 @@ function Desktop({ authority }: { authority: Cad }) {
 }
 
 /** The phone board: scope, claims as a list, and the first endpoint to copy. */
-function Phone({ authority }: { authority: Cad }) {
+function Phone({ description }: { description: AuthorityDescription }) {
+  const authority = description.cad;
   const primary = authority.mcpEndpoints[0];
   return (
     <div className="flex flex-col gap-5 md:hidden">
       <section className="flex flex-col gap-2">
         <h2 className="heading-section">Scope</h2>
         <p>{authority.scope.description}</p>
-        {authority.scope.limitations.map((limitation) => (
+        {(authority.scope.limitations ?? []).map((limitation) => (
           <p key={limitation} className="text-muted-foreground">
             {limitation}
           </p>
@@ -105,7 +112,7 @@ function Phone({ authority }: { authority: Cad }) {
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="heading-section">Claims</h2>
-        {claimRows(authority).map((row) =>
+        {claimRows(description).map((row) =>
           row.verification ? (
             <VerifiedMark key={row.claim} title={row.label} verifiedAt={row.verification.verifiedAt} />
           ) : (
@@ -130,11 +137,11 @@ function Phone({ authority }: { authority: Cad }) {
 }
 
 export function OverviewTab() {
-  const authority = useCurrentAuthority();
+  const description = useCurrentDescription();
   return (
     <>
-      <Desktop authority={authority} />
-      <Phone authority={authority} />
+      <Desktop description={description} />
+      <Phone description={description} />
     </>
   );
 }
