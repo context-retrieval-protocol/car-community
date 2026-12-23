@@ -16,9 +16,9 @@ describe("Menu by role (plan step 6)", () => {
   it.each<[Role | undefined, string[]]>([
     [undefined, DISCOVER],
     ["reader", DISCOVER],
-    ["publisher", DISCOVER],
-    ["reviewer", DISCOVER],
-    ["administrator", [...DISCOVER, "Access"]],
+    ["publisher", [...DISCOVER, "Namespaces"]],
+    ["reviewer", [...DISCOVER, "Namespaces"]],
+    ["administrator", [...DISCOVER, "Namespaces", "Access"]],
   ])("as %s shows exactly %j", async (role, expected) => {
     renderRoute("/", new FakeRegistry().signedInAs(role));
     await screen.findByText(role ? "Priya Raman" : "Sign in");
@@ -27,7 +27,8 @@ describe("Menu by role (plan step 6)", () => {
 
   it("hides a section none of whose items the role may use", () => {
     expect(menuFor("reader").map((s) => s.label)).toEqual(["Discover"]);
-    expect(menuFor("administrator").map((s) => s.label)).toEqual(["Discover", "Operate"]);
+    expect(menuFor("publisher").map((s) => s.label)).toEqual(["Discover", "Publish"]);
+    expect(menuFor("administrator").map((s) => s.label)).toEqual(["Discover", "Publish", "Operate"]);
   });
 
   it("gives every item that needs a role one of the four roles", () => {

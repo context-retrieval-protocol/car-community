@@ -146,3 +146,16 @@ export function changeSummary(entry: Pick<VersionEntry, "version" | "changedFiel
   if (last === undefined) return "No change to the description";
   return `Changed the ${fields.length ? `${fields.join(", ")} and ${last}` : last}`;
 }
+
+export const NAMESPACE_STATE: Record<"pending" | "verified" | "failed", Labelled> = {
+  pending: { label: "Pending", tone: "attention" },
+  verified: { label: "Verified", tone: "good" },
+  failed: { label: "Failed", tone: "error" },
+};
+
+/** What a check of a namespace's DNS record found, said to the person who ran it. Found needs no words: it verifies. */
+export const NAMESPACE_CHECK: Record<"missing" | "mismatch" | "lookup-failed", string> = {
+  missing: "The record was not found yet. DNS changes can take a few minutes to appear; check again shortly.",
+  mismatch: "A TXT record is there, but its value is different. Copy the value above and replace it.",
+  "lookup-failed": "The DNS lookup failed, so nothing changed. Try again in a moment.",
+};

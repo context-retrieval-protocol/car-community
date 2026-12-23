@@ -3,6 +3,7 @@ import {
   type AuthorityFilters,
   type AuthorityResult,
   type DomainEntry,
+  type Namespace,
   type RoleAssignment,
   type RoleAssignmentInput,
   type VersionEntry,
@@ -19,6 +20,7 @@ export const registryKeys = {
   domains: () => ["domains"] as const,
   registry: () => ["registry"] as const,
   roleAssignments: () => ["role-assignments"] as const,
+  namespaces: () => ["namespaces"] as const,
 };
 
 export function useAuthorities(filters: AuthorityFilters) {
@@ -76,5 +78,28 @@ export function useRemoveRole() {
   return useMutation({
     mutationFn: (assignmentId: string) => service.removeRole(assignmentId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: registryKeys.roleAssignments() }),
+  });
+}
+
+export function useNamespaces() {
+  const service = useRegistryService();
+  return usePagedQuery<Namespace>(registryKeys.namespaces(), (cursor) => service.listNamespaces(cursor));
+}
+
+export function useAddNamespace() {
+  const service = useRegistryService();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => service.addNamespace(name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: registryKeys.namespaces() }),
+  });
+}
+
+export function useCheckNamespace() {
+  const service = useRegistryService();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (namespace: string) => service.checkNamespace(namespace),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: registryKeys.namespaces() }),
   });
 }

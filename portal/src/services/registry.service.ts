@@ -44,6 +44,8 @@ export function replacedBy(cad: Cad): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 export type RegistryInfo = Schemas["RegistryInfo"];
+export type Namespace = Schemas["Namespace"];
+export type NamespacePage = Schemas["NamespacePage"];
 export type RoleAssignment = Schemas["RoleAssignment"];
 export type RoleAssignmentInput = Schemas["RoleAssignmentInput"];
 export type RoleAssignmentPage = Schemas["RoleAssignmentPage"];
@@ -111,6 +113,18 @@ export class RegistryService {
 
   listDomains(cursor?: string): Promise<DomainPage> {
     return unwrap(this.client.GET("/v1/domains", { params: { query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } } }));
+  }
+
+  listNamespaces(cursor?: string): Promise<NamespacePage> {
+    return unwrap(this.client.GET("/v1/namespaces", { params: { query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } } }));
+  }
+
+  addNamespace(name: string): Promise<Namespace> {
+    return unwrap(this.client.POST("/v1/namespaces", { body: { name } }));
+  }
+
+  checkNamespace(namespace: string): Promise<Namespace> {
+    return unwrap(this.client.POST("/v1/namespaces/{namespace}/check", { params: { path: { namespace } } }));
   }
 
   listRoles(cursor?: string): Promise<RoleAssignmentPage> {

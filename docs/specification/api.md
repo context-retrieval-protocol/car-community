@@ -76,6 +76,8 @@ With anonymous discovery on, these also work without sign-in for authorities vis
 | GET | `/v1/namespaces` | Namespaces and proof state | Publisher |
 | POST | `/v1/namespaces` | Add one and get its DNS record | Administrator |
 | POST | `/v1/namespaces/{namespace}/check` | Check the DNS record | Administrator |
+
+A namespace is a domain name of two parts or more, stored in lower case. Adding one returns its TXT record: `_car.<namespace>` with `car-verify=<16 characters>`. A check sets `lastCheckResult` (`found`, `missing`, `mismatch` or `lookup-failed`): found verifies the namespace, and a verified one whose record is gone becomes `failed`. The record is returned until the namespace is verified. Reviewers and administrators list every namespace; a publisher lists only those it may publish under.
 | PUT | `/v1/domains/{domainId}` | Add or change a domain | Administrator |
 | GET | `/v1/role-assignments` | Role assignments | Administrator |
 | POST | `/v1/role-assignments` | Give a group a role | Administrator |

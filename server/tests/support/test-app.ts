@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import type { TxtResolver } from "../../src/lib/dns/txt-resolver.js";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Request } from "express";
@@ -38,11 +39,29 @@ class HeaderAuthenticator implements Authenticator {
   }
 }
 
-export function testContainer(db: PrismaClient, options: { inMemoryRateLimits?: boolean; env?: Record<string, string> } = {}): Container {
+/** DNS for tests: answers the TXT records set here, and never asks a real server. */
+export class StubTxtResolver implements TxtResolver {
+  readonly records = new Map<string, string[] | Error>();
+  readonly asked: string[] = [];
+
+  async txt(name: string): Promise<string[]> {
+    this.asked.push(name);
+    const answer = this.records.get(name) ?? [];
+    if (answer instanceof Error) throw answer;
+    return answer;
+  }
+}
+
+export function testContainer(
+  db: PrismaClient,
+  options: { inMemoryRateLimits?: boolean; env?: Record<string, string>; txtResolver?: TxtResolver } = {},
+): Container {
   return createContainer(loadConfig({ ...process.env, PUBLIC_URL: "https://registry.test", ...options.env }), {
     db,
     authenticator: new HeaderAuthenticator(),
     inMemoryRateLimits: options.inMemoryRateLimits ?? true,
+    // Tests never reach real DNS.
+    txtResolver: options.txtResolver ?? new StubTxtResolver(),
   });
 }
 

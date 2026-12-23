@@ -1,6 +1,6 @@
-import { Landmark, Layers, type LucideIcon, Plug, Users } from "lucide-react";
+import { Globe, Landmark, Layers, type LucideIcon, Plug, Users } from "lucide-react";
 import { hasRole, type Role } from "@/lib/roles";
-import { ACCESS_PATH, CONNECT_PATH, DOMAINS_PATH } from "@/lib/paths";
+import { ACCESS_PATH, CONNECT_PATH, DOMAINS_PATH, NAMESPACES_PATH } from "@/lib/paths";
 
 export interface MenuItem {
   to: string;
@@ -26,6 +26,10 @@ export const MENU: MenuSection[] = [
       { to: DOMAINS_PATH, label: "Domains", icon: Layers },
       { to: CONNECT_PATH, label: "Connect an agent", icon: Plug },
     ],
+  },
+  {
+    label: "Publish",
+    items: [{ to: NAMESPACES_PATH, label: "Namespaces", icon: Globe, minimumRole: "publisher" }],
   },
   {
     label: "Operate",

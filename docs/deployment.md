@@ -47,6 +47,10 @@ UPDATE settings SET anonymous_discovery = true WHERE id = 1;
 
 Running instances pick the change up within five seconds.
 
+## Namespaces
+
+Authorities are registered under a namespace, a domain name: `urn:car:<namespace>:<name>`. An administrator adds it on the Namespaces page (or `POST /v1/namespaces`) and gets a TXT record to publish with the DNS provider: `_car.<namespace>` with the value `car-verify=<16 characters>`. **Check record** (`POST /v1/namespaces/{namespace}/check`) looks the record up through the registry's DNS resolver, so the registry needs outbound DNS. Each lookup takes at most five seconds, with one retry. A found record verifies the namespace. A verified namespace whose record is gone is marked failed; the record is shown again until it is found. A failed lookup changes nothing.
+
 ## Sign-in and roles
 
 People sign in to the portal with the organization's OpenID Connect provider; agents and automation send OAuth access tokens issued for this registry. The registry stores no passwords or API keys, and keeps only each person's name, email and group names. Sign-in is off until `OIDC_ISSUER` is set ([configuration.md](configuration.md#sign-in)).

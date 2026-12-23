@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
 
 /**
- * The DNS TXT record that proves control of a namespace (F18): a random value under _car-challenge.<namespace>.
+ * The DNS TXT record that proves control of a namespace (F18), as the portal shows it: a random value at
+ * _car.<namespace>.
  */
 export const NamespaceChallenge = {
   for(namespace: string): { name: string; value: string } {
-    return { name: `_car-challenge.${namespace}`, value: `car-verification=${randomBytes(16).toString("hex")}` };
+    return { name: `_car.${namespace}`, value: `car-verify=${randomBytes(12).toString("base64url")}` };
   },
 };
