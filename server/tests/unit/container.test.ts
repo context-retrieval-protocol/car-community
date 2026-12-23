@@ -13,14 +13,17 @@ describe("Container", () => {
     expect(container.jobs.names()).toContain("rate-limits:prune");
   });
 
-  it("mounts every discovery and role operation", () => {
+  it("mounts every discovery, role and namespace operation", () => {
     expect(container.v1Routers.flatMap((r) => r.operations).sort()).toEqual([
+      "addNamespace",
       "assignRole",
+      "checkNamespace",
       "getAuthority",
       "getEndpoints",
       "getRegistryInfo",
       "listAuthorities",
       "listDomains",
+      "listNamespaces",
       "listRoles",
       "listVersions",
       "removeRole",

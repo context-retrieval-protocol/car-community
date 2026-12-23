@@ -82,6 +82,11 @@ describe("Migrations", () => {
     expect(await values("operation_status")).toEqual(["available", "unavailable", "degraded", "unknown"]);
   });
 
+  it("records what a namespace check found", async () => {
+    const values = await db.$queryRawUnsafe<{ v: string }[]>("SELECT unnest(enum_range(NULL::namespace_check_result))::text AS v");
+    expect(values.map((r) => r.v)).toEqual(["found", "missing", "mismatch", "lookup_failed"]);
+  });
+
   it("requires a description on every domain (CAR informationDomain)", async () => {
     await expect(db.$executeRaw`INSERT INTO domains (id, name, updated_at) VALUES ('urn:car:domain:no-description', 'x', now())`).rejects.toThrow();
   });

@@ -80,6 +80,16 @@ enum NamespaceState {
   @@map("namespace_state")
 }
 
+/// What the last look for a namespace's DNS record found.
+enum NamespaceCheckResult {
+  found
+  missing
+  mismatch
+  lookup_failed
+
+  @@map("namespace_check_result")
+}
+
 enum Role {
   reader
   publisher
@@ -213,6 +223,7 @@ model Namespace {
   challengeValue String         @map("challenge_value")
   verifiedAt     DateTime?      @map("verified_at") @db.Timestamptz(3)
   lastCheckedAt  DateTime?      @map("last_checked_at") @db.Timestamptz(3)
+  lastCheckResult NamespaceCheckResult? @map("last_check_result")
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
   authorities     Authority[]

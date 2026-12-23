@@ -1772,6 +1772,14 @@ components:
         lastCheckedAt:
           type: string
           format: date-time
+        lastCheckResult:
+          type: string
+          enum:
+          - found
+          - missing
+          - mismatch
+          - lookup-failed
+          description: What the last check found at the record's name.
         publisherGroups:
           type: array
           items:

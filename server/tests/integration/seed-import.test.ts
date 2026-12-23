@@ -23,8 +23,8 @@ describe("Seed import", () => {
       ["globex.example", "pending"],
       ["initech.example", "pending"],
     ]);
-    expect(namespaces[0]?.challengeName).toBe("_car-challenge.acme.example");
-    expect(namespaces[0]?.challengeValue).toMatch(/^car-verification=[0-9a-f]{32}$/);
+    expect(namespaces[0]?.challengeName).toBe("_car.acme.example");
+    expect(namespaces[0]?.challengeValue).toMatch(/^car-verify=[A-Za-z0-9_-]{16}$/);
   });
 
   it("changes nothing when run again", async () => {
