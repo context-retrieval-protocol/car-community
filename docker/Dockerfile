@@ -7,6 +7,7 @@ COPY portal/package.json portal/
 RUN npm ci
 COPY tsconfig.base.json ./
 COPY contracts contracts
+COPY scripts scripts
 COPY examples examples
 COPY server server
 COPY portal portal
