@@ -1,6 +1,6 @@
 # Developing CAR Community
 
-How the code is organized and how to work on it. For running the registry, see [README.md](README.md); for contributing rules (DCO sign-off, licensing), see [CONTRIBUTING.md](CONTRIBUTING.md).
+How the code is organized and how to work on it. The overview, with a diagram of the parts, is [docs/architecture.md](docs/architecture.md). For running the registry, see [README.md](README.md); for contributing rules (DCO sign-off, licensing), see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Prerequisites
 

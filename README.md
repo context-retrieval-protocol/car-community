@@ -37,7 +37,7 @@ docker compose -f docker/docker-compose.yml up --build
 
 This starts PostgreSQL, Keycloak (sign-in for local development), runs the database migrations, imports the example authorities and starts the registry at http://localhost:8480. `/healthz` answers while the process runs; `/readyz` answers while the database and the job worker do.
 
-To work on the code, see [DEVELOPING.md](DEVELOPING.md). Configuration is described in [docs/configuration.md](docs/configuration.md), deployment in [docs/deployment.md](docs/deployment.md), and backups, restores and the load test in [docs/operations.md](docs/operations.md).
+To work on the code, see [DEVELOPING.md](DEVELOPING.md). Configuration is described in [docs/configuration.md](docs/configuration.md), deployment in [docs/deployment.md](docs/deployment.md), and backups, restores and the load test in [docs/operations.md](docs/operations.md). How the parts fit together is in [docs/architecture.md](docs/architecture.md).
 
 ## Repository layout
 
@@ -48,7 +48,7 @@ To work on the code, see [DEVELOPING.md](DEVELOPING.md). Configuration is descri
 | [`portal/`](portal/) | The web portal |
 | [`docker/`](docker/) | Image and local Docker Compose stack |
 | [`config/`](config/) | Configuration |
-| [`docs/`](docs/) | The [specification](docs/specification/) this implementation follows, and configuration, deployment, operations, accessibility and dependency license documentation |
+| [`docs/`](docs/) | The [specification](docs/specification/) this implementation follows, and architecture, configuration, deployment, operations, accessibility and dependency license documentation |
 | [`examples/`](examples/) | Examples |
 | [`scripts/`](scripts/) | Development and release scripts |
 

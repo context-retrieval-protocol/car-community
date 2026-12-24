@@ -12,7 +12,7 @@ Version 1 is one service and one database. It lets publishers register Context A
 
 **Never:** relaying traffic between agents and authorities, ranking authorities, or hosting their semantic models. The draft rules these out.
 
-## Decisions to confirm
+## Answers to the draft's open questions
 
 The draft leaves 16 questions open (section 20). These are the ones version 1 cannot be built without, each with the simplest workable answer.
 
@@ -28,6 +28,28 @@ The draft leaves 16 questions open (section 20). These are the ones version 1 ca
 | Tool names | `ca_discover` in place of `ca.discover`, and so on | MCP allows dots, but [some clients reject them](https://github.com/logly/mureo/pull/73) |
 | CAD version | A whole number the registry assigns at publication | The publisher cannot reuse or skip one |
 | Status, version and verification fields | Written only by the registry | The draft lists `status` and `version` as CAD attributes without saying who writes them |
+
+## Implementation decisions
+
+Decisions taken while building version 1, where the draft or the requirements left a choice. The documentation and code refer to them by number ("decision 20"), and the numbers match the project's implementation plan. Decisions about the project's own technology are in [Technology](#technology); those about its own hosting are not listed. Decisions marked **To confirm** are built as described and wait for the project owner's confirmation; a change to one changes the code and these documents together.
+
+| # | Decision | Answer | Status |
+| --- | --- | --- | --- |
+| 7 | Review on by default | Yes: a new registry requires review before publication, as the draft assumes. Administrators can turn it off. | To confirm |
+| 8 | Anonymous discovery | Off by default; an administrator turns it on, so agents can discover without signing in. | To confirm |
+| 10 | Two authorities in the same space | The space is a domain within a namespace. A draft that claims a domain another active authority in its namespace holds fails its checks; existing overlaps are flagged. | Agreed 2026-12-22 |
+| 11 | Sign-in | Plain OpenID Connect against the organization's own provider, with the four roles. SSO federation, token policies and separating public from private registries are outside the community edition. | Agreed 2026-12-22 |
+| 12 | Visibility levels (signed-in only, group-limited) | Kept: they rely only on the sign-in and its group claims. | Agreed 2026-12-22 |
+| 14 | Who owns the contract files | The specification's JSON Schemas are copied unchanged into [`contracts/schemas`](../../contracts/schemas/); `car-openapi.yaml` and `car-mcp-tools.json` are this registry's own interface and reference them. Tool names stay `ca_discover`, `ca_describe`, `ca_endpoints` and `ca_list_domains`, and each declares its logical operation (`ca.discover` and so on). | Agreed 2026-12-23 |
+| 15 | Fields the specification's CAD does not allow | Origin becomes `sourceRegistry` and `retrievedAt` on each answer; visibility moves to the registration record (management API only); `replacedBy`, `plannedWithdrawal` and the definition index move under extensions (`car:replacedBy`, `car:plannedWithdrawal`, `car:definitionIndex`); claims become the specification's `verification` object, and the claim records stay in the registration record. | Agreed 2026-12-23 |
+| 16 | Identifier format | `urn:car:<namespace>:<name>` is this registry's registration rule (it is what namespace control checks), reported as a validation error; discovery accepts any URI as a criterion. | Agreed 2026-12-23 |
+| 17 | Discovery with no criteria | `ca_discover` requires one, as specified; the REST list browses without criteria. | Agreed 2026-12-23 |
+| 18 | Registry-written fields in a registration request | The registry ignores `version`, `status`, `verification` and `updatedAt` and writes its own; the response's message says so, and `cadVersion` gives the version the registry assigns. | Agreed 2026-12-24 |
+| 19 | Names on reviews and history | The person's name, as their identity provider gave it at the time, is kept with each submission and publication and never changes afterwards. | Agreed 2026-12-24 |
+| 20 | Who may suspend an authority | Administrators suspend, lift a suspension, and change a suspended authority. Publishers deprecate, reinstate, withdraw and set availability. | To confirm |
+| 21 | Which changes drop a verification | Publisher identity follows `publisher`; endpoint control follows `mcpEndpoints`; authority scope follows `scope` and `domains`; authority identity follows `name`. Registration ownership is never dropped by a new version. | To confirm |
+| 22 | Who receives alerts | The addresses the operator lists in `ALERT_EMAILS`, beside `SMTP_URL`. Every alert is also an audit event and a log warning, so it is kept without a mail server. | To confirm |
+| 23 | Which networks an administrator may open to endpoint checks | Networks inside 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 and fc00::/7 only. Loopback, link-local (cloud metadata) and reserved space are never reachable. | To confirm |
 
 ## Functional requirements
 
@@ -81,24 +103,41 @@ The last column gives the section of the CAR draft each requirement implements.
 
 ## Lifecycle
 
-With review on, nothing becomes active unapproved. Draft states are on the left, registration states on the right.
+With review on, nothing becomes active unapproved. A draft moves through review; publishing it makes or changes an authority, whose registration status then moves on its own.
 
 ```mermaid
 stateDiagram-v2
   direction LR
   [*] --> Draft
-  Draft --> InReview: submit
+  Draft --> InReview: submit, every check passing
   InReview --> Returned: return with a note
-  Returned --> Draft: revise
-  InReview --> Active: approve
-  Active --> Deprecated: deprecate
-  Deprecated --> Active: reinstate
-  Active --> Withdrawn: withdraw, permanent
-  Deprecated --> Withdrawn: withdraw, permanent
+  Returned --> InReview: change and submit again
+  InReview --> Published: approve, by another person
+  Draft --> Published: submit, with review off
+  Draft --> [*]: discard
+  Returned --> [*]: discard
   InReview: In review
 ```
 
-A change to a published authority starts a new draft, and the current version stays live until the draft is approved. An administrator can turn review off, in which case a draft that passes every check is published on submission. Withdrawal keeps the record and its history but removes the endpoints.
+The registration status of a published authority, with who may make each move (decision 20). Status changes need no review and publish no new version.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Active: first version published
+  Active --> Deprecated: deprecate (publisher)
+  Deprecated --> Active: reinstate (publisher)
+  Active --> Withdrawn: withdraw (publisher)
+  Deprecated --> Withdrawn: withdraw (publisher)
+  Active --> Suspended: suspend (administrator)
+  Deprecated --> Suspended: suspend (administrator)
+  Suspended --> Active: lift (administrator)
+  Suspended --> Deprecated: lift (administrator)
+  Suspended --> Withdrawn: withdraw (administrator)
+```
+
+`pending` is the registry's own state for a record not yet approved; only an administrator moves it, to `active` or `withdrawn`. Withdrawal is permanent. "Publisher" means a publisher of the authority's namespace.
+
+A change to a published authority starts a new draft, and the current version stays live until the draft is approved. An administrator can turn review off, in which case a draft that passes every check is published on submission. Withdrawal keeps the record and its history but removes the endpoints, and its identifier is never used again.
 
 ## Non-functional requirements
 
