@@ -51,6 +51,7 @@ export type DraftInput = Schemas["DraftInput"];
 export type DraftState = Draft["state"];
 export type CheckReport = Schemas["CheckReport"];
 export type StatusInput = Schemas["Status"];
+export type VerificationInput = Schemas["VerificationInput"];
 export type Change = Schemas["Change"];
 export type VersionChanges = Schemas["VersionChanges"];
 export type CheckResult = Schemas["CheckResult"];
@@ -122,6 +123,14 @@ export class RegistryService {
   /** Changes registration status or availability; the answer is the CAD with its new status. */
   setStatus(authorityId: string, etag: string, input: StatusInput): Promise<Cad> {
     return unwrap(this.client.PUT("/v1/authorities/{authorityId}/status", { params: { path: { authorityId }, header: { "If-Match": etag } }, body: input }));
+  }
+
+  recordVerification(authorityId: string, input: VerificationInput): Promise<Verification> {
+    return unwrap(this.client.POST("/v1/authorities/{authorityId}/verifications", { params: { path: { authorityId } }, body: input }));
+  }
+
+  async revokeVerification(authorityId: string, verificationId: string): Promise<void> {
+    await unwrapEmpty(this.client.DELETE("/v1/authorities/{authorityId}/verifications/{verificationId}", { params: { path: { authorityId, verificationId } } }));
   }
 
   getRegistryInfo(): Promise<RegistryInfo> {

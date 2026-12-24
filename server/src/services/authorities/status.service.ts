@@ -42,7 +42,7 @@ export class StatusService extends BaseService {
     });
     const updated = (await this.authorities.find(authorityId)) as AuthorityRow;
     const verifications = (await this.authorities.verifications([updated.ref])).get(updated.ref) ?? [];
-    return { cad: this.presenter.cad(updated, verifications), etag: AuthorityService.etag(updated) };
+    return { cad: this.presenter.cad(updated, verifications), etag: AuthorityService.etag(updated, verifications) };
   }
 
   /** The change to make, once every rule holds: who may make it, what it needs, and what it may name. */
@@ -88,9 +88,9 @@ export class StatusService extends BaseService {
     if (replacement.registration === "withdrawn") throw new BadRequestError("A withdrawn authority cannot be the replacement.", undefined, "invalid-replacement");
   }
 
-  /** The last change time an authority's ETag ("<version>.<milliseconds>") names; 400 without one. */
+  /** The last change time an authority's ETag ("<version>.<milliseconds>.<digest>") names; 400 without one. */
   private static readAtOf(ifMatch: string | undefined): Date {
-    const match = /^(?:W\/)?"\d+\.(\d+)"$/.exec(ifMatch?.trim() ?? "");
+    const match = /^(?:W\/)?"\d+\.(\d+)(?:\.[0-9a-f]+)?"$/.exec(ifMatch?.trim() ?? "");
     if (!match) throw new BadRequestError("Send If-Match with the ETag of the authority you read.", undefined, "if-match-required");
     return new Date(Number(match[1]));
   }

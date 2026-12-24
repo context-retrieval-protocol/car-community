@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Context Authority Registry API
-  version: 1.0.0-draft.4
+  version: 1.0.0-draft.5
   description: REST interface for the portal and automation. Agents use the MCP server at /mcp. Implements the CAR
     specification; the CAD and the discovery, description and endpoint payloads use its JSON Schemas (contracts/schemas,
     version 0.10).
@@ -942,7 +942,9 @@ paths:
       tags:
       - Status and verification
       summary: Record a verified claim
-      description: 'Minimum role: reviewer.'
+      description: "Minimum role: reviewer. Records that one claim of the current version was checked, under this registry's
+        name. Recording a claim again replaces the earlier record. A withdrawn authority is not verified (409). A new
+        version that changes what the claim is about drops it (decision 21)."
       responses:
         '201':
           description: Success
@@ -958,6 +960,8 @@ paths:
           $ref: '#/components/responses/E403'
         '404':
           $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -982,7 +986,7 @@ paths:
       tags:
       - Status and verification
       summary: Revoke a verified claim
-      description: 'Minimum role: reviewer.'
+      description: 'Minimum role: reviewer. Revokes a verification in force; one already revoked or expired is not found.'
       responses:
         '204':
           description: Success

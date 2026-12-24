@@ -44,6 +44,7 @@ import { ReviewService } from "./services/drafts/review.service.js";
 import { RegistrationService } from "./services/drafts/registration.service.js";
 import { Publication } from "./services/authorities/publication.js";
 import { StatusService } from "./services/authorities/status.service.js";
+import { VerificationService } from "./services/authorities/verification.service.js";
 import { RegistrationsController } from "./v1/registrations/registrations.controller.js";
 import { RegistrationsRouter } from "./v1/registrations/registrations.router.js";
 import { DraftRepository } from "./repositories/draft.repository.js";
@@ -91,6 +92,7 @@ export interface Container {
     drafts: DraftService;
     review: ReviewService;
     status: StatusService;
+    verifications: VerificationService;
     registrations: RegistrationService;
     settings: SettingsService;
     seed: SeedImportService;
@@ -133,6 +135,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
   const publication = new Publication(authorityRepository, new AuthorityWriter(db), presenter.registryId);
   const draftPresenter = new DraftPresenter(authorityRepository);
   const status = new StatusService(deps, authorityRepository, new AuthorityWriter(db), presenter);
+  const verifications = new VerificationService(deps, authorityRepository, new AuthorityWriter(db), presenter, settings);
   const draftChecks = new DraftChecks({
     contracts,
     authorities: authorityRepository,
@@ -153,6 +156,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
     drafts,
     review,
     status,
+    verifications,
     registrations: new RegistrationService(authorityRepository, draftRepository, drafts, review, publication),
     settings,
     seed: new SeedImportService(deps, contracts, {
@@ -191,7 +195,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
     health: new HealthController(new HealthService(deps, options.probes ?? [])),
     services,
     v1Routers: [
-      new AuthoritiesRouter(routerDeps, new AuthoritiesController(services.authorities, services.status)),
+      new AuthoritiesRouter(routerDeps, new AuthoritiesController(services.authorities, services.status, services.verifications)),
       new DomainsRouter(routerDeps, new DomainsController(services.domains)),
       new RoleAssignmentsRouter(routerDeps, new RoleAssignmentsController(services.access)),
       new NamespacesRouter(routerDeps, new NamespacesController(services.namespaces)),

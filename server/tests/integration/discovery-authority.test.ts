@@ -36,7 +36,7 @@ describe("GET /v1/authorities/{authorityId} (getAuthority)", () => {
     });
     expect(Date.parse(res.body.retrievedAt)).not.toBeNaN();
     expect(Date.parse(res.body.cad.createdAt)).toBeLessThanOrEqual(Date.parse(res.body.cad.updatedAt));
-    expect(res.headers.etag).toMatch(/^"2\.\d+"$/);
+    expect(res.headers.etag).toMatch(/^"2\.\d+\.[0-9a-f]{12}"$/);
     expect(res.body.visibility).toBeUndefined();
   });
 

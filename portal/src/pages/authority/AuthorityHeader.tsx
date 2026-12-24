@@ -9,6 +9,7 @@ import { useSession } from "@/hooks/use-session";
 import { authoritiesPath, changePath } from "@/lib/paths";
 import { hasRole, mayPublishUnder } from "@/lib/roles";
 import { ChangeStatusDialog } from "./ChangeStatusDialog";
+import { RecordVerificationDialog } from "./RecordVerificationDialog";
 import type { Cad } from "@/services/registry.service";
 
 /** Name, identifier and status of one authority, with the way back to the directory. */
@@ -21,6 +22,9 @@ export function AuthorityHeader({ authority }: { authority: Cad }) {
   const administrator = hasRole(session.data?.role, "administrator");
   const statusChangeable = editable && (administrator || authority.status.registration === "active" || authority.status.registration === "deprecated");
   const [changingStatus, setChangingStatus] = useState(false);
+  // Reviewers record verifications on any authority they can see, except a withdrawn one (F19).
+  const verifier = !withdrawn && hasRole(session.data?.role, "reviewer");
+  const [verifying, setVerifying] = useState(false);
   return (
     <>
       <div className="hidden md:block">
@@ -41,20 +45,28 @@ export function AuthorityHeader({ authority }: { authority: Cad }) {
           </>
         }
         actions={
-          editable ? (
+          editable || verifier ? (
             <>
+              {verifier && (
+                <Button type="button" variant="outline" onClick={() => setVerifying(true)}>
+                  Record verification
+                </Button>
+              )}
               {statusChangeable && (
                 <Button type="button" variant="outline" onClick={() => setChangingStatus(true)}>
                   Change status
                 </Button>
               )}
-              <Button asChild variant="outline">
-                <Link to={changePath(authority.authorityId)}>Edit</Link>
-              </Button>
+              {editable && (
+                <Button asChild variant="outline">
+                  <Link to={changePath(authority.authorityId)}>Edit</Link>
+                </Button>
+              )}
             </>
           ) : undefined
         }
       />
+      {verifier && <RecordVerificationDialog authorityId={authority.authorityId} name={authority.name} open={verifying} onOpenChange={setVerifying} />}
       {statusChangeable && <ChangeStatusDialog authorityId={authority.authorityId} administrator={administrator} open={changingStatus} onOpenChange={setChangingStatus} />}
     </>
   );

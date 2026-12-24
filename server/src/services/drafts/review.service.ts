@@ -142,7 +142,13 @@ export class ReviewService extends BaseService {
       audit: {
         action: "authority.published",
         subject: row.authorityId,
-        detail: { draftId: row.id, version: outcome.version, changedFields: outcome.changedFields, approvedBy: ctx.caller.actor },
+        detail: {
+          draftId: row.id,
+          version: outcome.version,
+          changedFields: outcome.changedFields,
+          droppedVerifications: outcome.droppedClaims,
+          approvedBy: ctx.caller.actor,
+        },
       },
     };
   }
