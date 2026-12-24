@@ -1,7 +1,7 @@
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "../support/database.js";
-import { AS, as, expectContract, resetRegistry, seedExamples, testApp, testContainer } from "../support/test-app.js";
+import { AS, as, auditMark, expectContract, resetRegistry, seedExamples, testApp, testContainer } from "../support/test-app.js";
 
 const db = testDb();
 const container = testContainer(db);
@@ -21,8 +21,8 @@ const audit = (query: Record<string, string> = {}, caller = admin, accept?: stri
 beforeEach(async () => {
   await resetRegistry(db, { anonymousDiscovery: true });
   await seedExamples(container);
-  // Changes the tests make start now.
-  since = new Date().toISOString();
+  // Changes the tests make come after this.
+  since = (await auditMark(db)).toISOString();
 });
 afterAll(() => container.close());
 
