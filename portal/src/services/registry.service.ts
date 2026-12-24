@@ -125,6 +125,13 @@ export class RegistryService {
     return unwrap(this.client.PUT("/v1/authorities/{authorityId}/status", { params: { path: { authorityId }, header: { "If-Match": etag } }, body: input }));
   }
 
+  /** Checks the endpoints now, all or those named; the answer is the endpoints with their newest checks. */
+  checkEndpoints(authorityId: string, endpointIds?: string[]): Promise<EndpointList> {
+    return unwrap(
+      this.client.POST("/v1/authorities/{authorityId}/endpoint-checks", { params: { path: { authorityId }, query: endpointIds ? { endpointId: endpointIds } : {} } }),
+    );
+  }
+
   recordVerification(authorityId: string, input: VerificationInput): Promise<Verification> {
     return unwrap(this.client.POST("/v1/authorities/{authorityId}/verifications", { params: { path: { authorityId } }, body: input }));
   }

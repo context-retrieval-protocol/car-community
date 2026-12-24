@@ -19,6 +19,12 @@ export interface NamespaceRow {
 }
 
 export class NamespaceRepository extends BaseRepository {
+  /** The names of verified namespaces, for the daily recheck. */
+  async verifiedNames(): Promise<string[]> {
+    const rows = await this.client.namespace.findMany({ where: { state: "verified" }, select: { name: true }, orderBy: { name: "asc" } });
+    return rows.map((r) => r.name);
+  }
+
   async exists(name: string): Promise<boolean> {
     return (await this.client.namespace.count({ where: { name } })) > 0;
   }

@@ -3,6 +3,7 @@ import {
   type AuthorityFilters,
   type AuthorityResult,
   type DomainEntry,
+  type EndpointList,
   type Draft,
   type DraftInput,
   type Namespace,
@@ -85,6 +86,21 @@ function useAfterVerification() {
   const queryClient = useQueryClient();
   return (authorityId: string) =>
     Promise.all([queryClient.invalidateQueries({ queryKey: registryKeys.authority(authorityId) }), queryClient.invalidateQueries({ queryKey: ["authorities"] })]);
+}
+
+/** Checks one endpoint now; its card shows the new result from the answer, without reading the list again. */
+export function useCheckEndpoint(authorityId: string) {
+  const service = useRegistryService();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (endpointId: string) => service.checkEndpoints(authorityId, [endpointId]),
+    onSuccess: (answer) =>
+      queryClient.setQueryData<EndpointList>(registryKeys.endpoints(authorityId), (current) => {
+        if (!current) return current;
+        const fresh = new Map((answer.checks ?? []).map((c) => [c.endpointId, c]));
+        return { ...current, checks: [...(current.checks ?? []).filter((c) => !fresh.has(c.endpointId)), ...fresh.values()] };
+      }),
+  });
 }
 
 export function useRecordVerification() {

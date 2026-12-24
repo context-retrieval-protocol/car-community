@@ -45,6 +45,11 @@ import { RegistrationService } from "./services/drafts/registration.service.js";
 import { Publication } from "./services/authorities/publication.js";
 import { StatusService } from "./services/authorities/status.service.js";
 import { VerificationService } from "./services/authorities/verification.service.js";
+import { EndpointCheckService } from "./services/authorities/endpoint-check.service.js";
+import { endpointCheckJob } from "./services/authorities/endpoint-check.jobs.js";
+import { namespaceRecheckJob } from "./services/namespaces/namespace.jobs.js";
+import { AlertService } from "./services/alerts/alert.service.js";
+import { type Mailer, NoMailer, SmtpMailer } from "./lib/mail/mailer.js";
 import { RegistrationsController } from "./v1/registrations/registrations.controller.js";
 import { RegistrationsRouter } from "./v1/registrations/registrations.router.js";
 import { DraftRepository } from "./repositories/draft.repository.js";
@@ -93,6 +98,7 @@ export interface Container {
     review: ReviewService;
     status: StatusService;
     verifications: VerificationService;
+    endpointChecks: EndpointCheckService;
     registrations: RegistrationService;
     settings: SettingsService;
     seed: SeedImportService;
@@ -120,6 +126,8 @@ export interface ContainerOptions {
   txtResolver?: TxtResolver;
   /** How draft checks reach publishers' endpoints; the safe fetcher by default. */
   endpointProbe?: EndpointProbe;
+  /** Where alert emails go; SMTP from the configuration by default, or none when SMTP_URL is unset. */
+  mailer?: Mailer;
 }
 
 export function createContainer(config: Config, options: ContainerOptions = {}): Container {
@@ -131,6 +139,9 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
   const settings = new SettingsService(deps, new SettingsRepository(db));
   const presenter = new CadPresenter(config.REGISTRY_ID ?? config.PUBLIC_URL);
   const draftRepository = new DraftRepository(db);
+  const endpointProbe = options.endpointProbe ?? new SafeEndpointProbe();
+  const mailer = options.mailer ?? (config.SMTP_URL ? new SmtpMailer(config.SMTP_URL, config.ALERT_FROM) : new NoMailer());
+  const alerts = new AlertService(deps, mailer, config.ALERT_EMAILS, logger("alerts"), config.PUBLIC_URL);
   const authorityService = new AuthorityService(deps, authorityRepository, presenter);
   const publication = new Publication(authorityRepository, new AuthorityWriter(db), presenter.registryId);
   const draftPresenter = new DraftPresenter(authorityRepository);
@@ -141,7 +152,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
     authorities: authorityRepository,
     drafts: draftRepository,
     namespaces: new NamespaceRepository(db),
-    probe: options.endpointProbe ?? new SafeEndpointProbe(),
+    probe: endpointProbe,
   });
   const drafts = new DraftService(deps, draftRepository, authorityRepository, draftChecks, contracts, draftPresenter);
   const review = new ReviewService(deps, draftRepository, draftChecks, publication, settings, draftPresenter, authorityService);
@@ -152,7 +163,8 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
     signIn: signInParts?.service,
     authorities: authorityService,
     domains: new DomainService(deps, new DomainRepository(db)),
-    namespaces: new NamespaceService(deps, new NamespaceRepository(db), options.txtResolver ?? new DnsTxtResolver()),
+    namespaces: new NamespaceService(deps, new NamespaceRepository(db), options.txtResolver ?? new DnsTxtResolver(), alerts),
+    endpointChecks: new EndpointCheckService(deps, authorityRepository, new AuthorityWriter(db), endpointProbe, settings, authorityService),
     drafts,
     review,
     status,
@@ -184,6 +196,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
   const discoveryAccess = contracts.operation("listAuthorities");
   const jobs = new JobRegistry().register(rateLimitPruneJob(new RateLimitRepository(db)));
   if (signInParts) jobs.register(sessionPruneJob(signInParts.service));
+  jobs.register(endpointCheckJob(services.endpointChecks), namespaceRecheckJob(services.namespaces));
 
   return {
     config,
@@ -195,7 +208,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
     health: new HealthController(new HealthService(deps, options.probes ?? [])),
     services,
     v1Routers: [
-      new AuthoritiesRouter(routerDeps, new AuthoritiesController(services.authorities, services.status, services.verifications)),
+      new AuthoritiesRouter(routerDeps, new AuthoritiesController(services.authorities, services.status, services.verifications, services.endpointChecks)),
       new DomainsRouter(routerDeps, new DomainsController(services.domains)),
       new RoleAssignmentsRouter(routerDeps, new RoleAssignmentsController(services.access)),
       new NamespacesRouter(routerDeps, new NamespacesController(services.namespaces)),

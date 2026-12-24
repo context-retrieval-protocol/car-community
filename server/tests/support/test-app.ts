@@ -14,6 +14,7 @@ import type { Authenticator } from "../../src/lib/auth/authenticator.js";
 import { Caller, type Role } from "../../src/lib/caller.js";
 import { Contracts } from "../../src/lib/contracts.js";
 import type { SeedAuthority, SeedDomain } from "../../src/services/seed/seed-import.service.js";
+import type { Mailer, MailMessage } from "../../src/lib/mail/mailer.js";
 import { silentLog } from "./fixtures.js";
 
 /** Header a test sets to call as someone: JSON {role?, subject?, groups?, namespaces?}. Test builds only. */
@@ -68,7 +69,7 @@ export class StubEndpointProbe implements EndpointProbe {
 
 export function testContainer(
   db: PrismaClient,
-  options: { inMemoryRateLimits?: boolean; env?: Record<string, string>; txtResolver?: TxtResolver; endpointProbe?: EndpointProbe } = {},
+  options: { inMemoryRateLimits?: boolean; env?: Record<string, string>; txtResolver?: TxtResolver; endpointProbe?: EndpointProbe; mailer?: Mailer } = {},
 ): Container {
   return createContainer(loadConfig({ ...process.env, PUBLIC_URL: "https://registry.test", ...options.env }), {
     db,
@@ -77,7 +78,21 @@ export function testContainer(
     // Tests never reach real DNS.
     txtResolver: options.txtResolver ?? new StubTxtResolver(),
     endpointProbe: options.endpointProbe ?? new StubEndpointProbe(),
+    // Tests never send email.
+    mailer: options.mailer ?? new RecordingMailer(),
   });
+}
+
+/** Email for tests: records each message, or fails when told to. */
+export class RecordingMailer implements Mailer {
+  readonly enabled = true;
+  readonly sent: MailMessage[] = [];
+  failing = false;
+
+  async send(message: MailMessage): Promise<void> {
+    if (this.failing) throw new Error("The mail server refused the message.");
+    this.sent.push(message);
+  }
 }
 
 export function testApp(container: Container) {

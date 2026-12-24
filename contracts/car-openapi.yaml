@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Context Authority Registry API
-  version: 1.0.0-draft.5
+  version: 1.0.0-draft.6
   description: REST interface for the portal and automation. Agents use the MCP server at /mcp. Implements the CAR
     specification; the CAD and the discovery, description and endpoint payloads use its JSON Schemas (contracts/schemas,
     version 0.10).
@@ -910,7 +910,10 @@ paths:
       tags:
       - Status and verification
       summary: Check the published endpoints now
-      description: 'Minimum role: publisher.'
+      description: "Minimum role: publisher of the authority's namespace. Checks the endpoints now, all or those named,
+        through the safe fetcher, and answers them with their newest checks. The registry also checks every endpoint
+        hourly while the endpoint-checks setting is on. A check never changes status, availability or verification. A
+        withdrawn authority has none (409)."
       responses:
         '200':
           description: Success
@@ -924,6 +927,8 @@ paths:
           $ref: '#/components/responses/E403'
         '404':
           $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
         '429':
           $ref: '#/components/responses/E429'
       parameters:
@@ -933,6 +938,16 @@ paths:
         schema:
           $ref: '#/components/schemas/AuthorityRef'
         description: Percent-encode the URN.
+      - name: endpointId
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+        description: 'endpointIds: only these endpoints.'
       security:
       - oidc:
         - car.publish

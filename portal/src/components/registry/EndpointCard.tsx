@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/common/content/CopyButton";
 import { FieldList } from "@/components/common/content/FieldList";
 import { StatusBadge } from "@/components/common/status/StatusBadge";
@@ -57,8 +58,8 @@ function LastCheck({ check }: { check: EndpointCheck | undefined }) {
   );
 }
 
-/** One MCP endpoint: where it is, what it speaks, how to sign in, and what the last check found. */
-export function EndpointCard({ endpoint, lastCheck }: { endpoint: McpEndpoint; lastCheck?: EndpointCheck }) {
+/** One MCP endpoint: where it is, what it speaks, how to sign in, and what the last check found; Check now for its publishers. */
+export function EndpointCard({ endpoint, lastCheck, check }: { endpoint: McpEndpoint; lastCheck?: EndpointCheck; check?: { run: () => void; running: boolean } }) {
   return (
     <div className="flex flex-col gap-4 rounded-[10px] border border-border bg-card p-5">
       <div className="flex flex-wrap justify-between gap-3">
@@ -68,6 +69,11 @@ export function EndpointCard({ endpoint, lastCheck }: { endpoint: McpEndpoint; l
         </div>
         <div className="flex items-start gap-2">
           <CopyButton text={endpoint.uri} label="Copy address" />
+          {check && (
+            <Button type="button" variant="outline" disabled={check.running} onClick={check.run} aria-label={`Check now, ${endpointName(endpoint)}`}>
+              {check.running ? "Checking" : "Check now"}
+            </Button>
+          )}
         </div>
       </div>
       <FieldList
