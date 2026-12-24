@@ -6,3 +6,5 @@ export { createApp } from "./app.js";
 export { type Config, loadConfig } from "./config/config.js";
 export { type Container, type ContainerOptions, createContainer } from "./container.js";
 export { type RunningRegistry, type RunningWorker, type StartOptions, startRegistry, startWorker } from "./start.js";
+export { type Authenticator } from "./lib/auth/authenticator.js";
+export { Caller, type CallerIdentity, type Role } from "./lib/caller.js";

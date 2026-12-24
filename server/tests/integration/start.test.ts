@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { loadConfig, type RunningRegistry, startRegistry, startWorker } from "../../src/index.js";
-import type { Authenticator } from "../../src/lib/auth/authenticator.js";
-import { Caller } from "../../src/lib/caller.js";
+import { type Authenticator, Caller, loadConfig, type RunningRegistry, startRegistry, startWorker } from "../../src/index.js";
 
 /** Signs every request in as an administrator, so a test can see that the container used it. */
 const everyoneAdministrator: Authenticator = {

@@ -136,6 +136,7 @@ The server is also a library: `@car-community/server` exports what a program nee
 | `startWorker({ config?, container? })` | Runs the job worker alone, as `node dist/worker.js` does |
 | `createContainer(config, options)`, `createApp(container)` | The composition root and the HTTP application, to compose them differently |
 | `loadConfig(env)` and the `Config` type | The configuration, read and checked as the service reads it |
+| `Caller`, `Authenticator`, `Role` | What an authenticator passed as a container option implements and returns |
 
 `container` takes the same options as `createContainer` (`authenticator`, `probes`, `txtResolver`, `endpointProbe`, `mailer`, `db`), so a program replaces a part without copying the code that wires it. `@car-community/server/telemetry` is the OpenTelemetry setup to load with `node --import` before anything else. `src/main.ts` and `src/worker.ts` are only these calls plus signal handling; keep it that way, so the library and the service never drift apart.
 
