@@ -1,6 +1,6 @@
 {
   "name": "car-community",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Community implementation of the Context Authority Registry (CAR)",
   "license": "Apache-2.0",
