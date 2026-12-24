@@ -114,6 +114,7 @@ export class AuthorityRepository extends BaseRepository {
     if (after) conditions.push(this.keyset(sort, after));
     const order = sort === "name" ? Prisma.sql`lower(v.cad ->> 'name'), a.authority_id` : Prisma.sql`a.updated_at DESC, a.authority_id`;
     return this.client.$queryRaw<AuthorityRow[]>`
+      ${AuthorityRepository.textMatches(filter)}
       SELECT ${COLUMNS}, lower(v.cad ->> 'name') AS "sortName"
       FROM authorities a ${CURRENT_VERSION_JOIN}
       WHERE ${Prisma.join(conditions, " AND ")}
@@ -123,9 +124,22 @@ export class AuthorityRepository extends BaseRepository {
 
   async count(filter: AuthorityFilter, scope: VisibilityScope): Promise<number> {
     const rows = await this.client.$queryRaw<{ n: number }[]>`
+      ${AuthorityRepository.textMatches(filter)}
       SELECT count(*)::int AS n FROM authorities a ${CURRENT_VERSION_JOIN}
       WHERE ${Prisma.join([...this.conditions(filter), visibleTo(scope, "a")], " AND ")}`;
     return rows[0]?.n ?? 0;
+  }
+
+  /**
+   * The versions a text search matches, found once through the search index (authority_versions_search). Written
+   * into the join instead, the planner checks the search document row by row: 500 ms at 10,000 authorities, against
+   * 20 ms this way (N1).
+   */
+  private static textMatches(filter: AuthorityFilter): Prisma.Sql {
+    if (!filter.query) return Prisma.empty;
+    return Prisma.sql`WITH text_matches AS MATERIALIZED (
+        SELECT id FROM authority_versions WHERE car_search_document(cad) @@ websearch_to_tsquery('english', ${filter.query})
+      )`;
   }
 
   /** The sort key of a row, as the cursor carries it. */
@@ -234,7 +248,7 @@ export class AuthorityRepository extends BaseRepository {
     const any = <T>(values: T[] | undefined, condition: (value: T) => Prisma.Sql) => {
       if (values?.length) out.push(Prisma.sql`(${Prisma.join(values.map(condition), " OR ")})`);
     };
-    if (filter.query) out.push(Prisma.sql`car_search_document(v.cad) @@ websearch_to_tsquery('english', ${filter.query})`);
+    if (filter.query) out.push(Prisma.sql`v.id IN (SELECT id FROM text_matches)`);
     if (filter.authorityIds?.length) out.push(Prisma.sql`a.authority_id = ANY(${filter.authorityIds}::text[])`);
     if (filter.operation?.length) out.push(Prisma.sql`a.operation::text = ANY(${filter.operation}::text[])`);
     any(filter.domains, (id) => contains({ domains: [{ id }] }));

@@ -1,33 +1,18 @@
-import type { AddressInfo } from "node:net";
-import type { Server } from "node:http";
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
 import { Contracts } from "../../src/lib/contracts.js";
 import { UNTRUSTED_NOTICE } from "../../src/mcp/base-tool.js";
-import { MCP_PROTOCOL_VERSIONS } from "../../src/mcp/registry-mcp-server.js";
 import { testDb } from "../support/database.js";
+import { McpTestServer } from "../support/mcp-client.js";
 import { AS, as, resetRegistry, seedExamples, testApp, testContainer } from "../support/test-app.js";
 
 const db = testDb();
 const container = testContainer(db);
 const app = testApp(container);
 const contracts = Contracts.instance();
-let server: Server;
-let url: URL;
-
-/** An MCP client of the official SDK, connected to the running registry, optionally signed in as someone. */
-async function connect(caller?: Parameters<typeof as>[0], era: "modern" | "legacy" = "modern"): Promise<Client> {
-  // Modern clients pin the current revision; legacy ones use the 2025 handshake (the client's default).
-  const client = new Client(
-    { name: "car-test", version: "1.0.0" },
-    era === "modern" ? { versionNegotiation: { mode: { pin: MCP_PROTOCOL_VERSIONS[0]! } } } : {},
-  );
-  const headers: Record<string, string> = caller ? { [AS]: as(caller) } : {};
-  await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers } }));
-  return client;
-}
+const mcp = new McpTestServer(app);
+const connect = (caller?: Parameters<typeof as>[0], era: "modern" | "legacy" = "modern") => mcp.connect(caller, era);
 
 function errorOf(result: { isError?: boolean; content: unknown[] }) {
   expect(result.isError).toBe(true);
@@ -61,11 +46,10 @@ const asTool: Record<string, (body: Body, limit?: number) => unknown> = {
 beforeAll(async () => {
   await resetRegistry(db, { anonymousDiscovery: true });
   await seedExamples(container);
-  server = app.listen(0);
-  url = new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`);
+  mcp.start();
 });
 afterAll(async () => {
-  server.close();
+  await mcp.stop();
   await container.close();
 });
 
