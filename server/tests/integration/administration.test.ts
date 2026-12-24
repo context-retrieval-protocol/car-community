@@ -1,7 +1,7 @@
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "../support/database.js";
-import { AS, as, auditMark, expectContract, resetRegistry, seedExamples, testApp, testContainer } from "../support/test-app.js";
+import { AS, as, auditMark, exampleAuthorities, expectContract, resetRegistry, seedExamples, testApp, testContainer } from "../support/test-app.js";
 
 const db = testDb();
 const container = testContainer(db);
@@ -129,6 +129,23 @@ describe("Settings (F26)", () => {
     const { body, headers } = await read();
     await put({ ...body, anonymousDiscovery: false }, headers.etag as string);
     expect((await request(app).get("/v1/authorities")).status).toBe(401);
+  });
+
+  it("turns review off: a draft that passes every check is published on submission", async () => {
+    const { body, headers } = await read();
+    await put({ ...body, reviewRequired: false }, headers.etag as string);
+    const publisher = as({ role: "publisher", subject: "kc|pat", namespaces: ["acme.example"] });
+    await db.namespace.update({ where: { name: "acme.example" }, data: { state: "verified", verifiedAt: new Date() } });
+    const cad = { ...(structuredClone(exampleAuthorities().find((e) => e.cad.authorityId === ID)!.cad) as Record<string, unknown>), description: "Revised." };
+    const draft = await request(app).post("/v1/drafts").set(AS, publisher).send({ cad, visibility: { level: "public" } });
+    const sent = await request(app).post(`/v1/drafts/${draft.body.id}/submit`).set(AS, publisher).set("If-Match", draft.headers.etag as string);
+    expect(sent.body.state).toBe("published");
+  });
+
+  it("turns the hourly endpoint checks off", async () => {
+    const { body, headers } = await read();
+    await put({ ...body, endpointChecks: false }, headers.etag as string);
+    expect(await container.services.endpointChecks.runScheduled()).toEqual({ authorities: 0, skipped: true });
   });
 
   it("allows only private networks, written as CIDR", async () => {
