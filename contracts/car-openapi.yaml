@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Context Authority Registry API
-  version: 1.0.0-draft.6
+  version: 1.0.0-draft.7
   description: REST interface for the portal and automation. Agents use the MCP server at /mcp. Implements the CAR
     specification; the CAD and the discovery, description and endpoint payloads use its JSON Schemas (contracts/schemas,
     version 0.10).
@@ -1136,7 +1136,8 @@ paths:
       tags:
       - Administration
       summary: Add or change a domain
-      description: 'Minimum role: administrator.'
+      description: 'Minimum role: administrator. Adds a domain, or changes its name and description; the id in the path and
+        the body must match.'
       responses:
         '200':
           description: Success
@@ -1272,7 +1273,9 @@ paths:
       tags:
       - Administration
       summary: 'Search the audit log; Accept: text/csv exports it'
-      description: 'Minimum role: administrator.'
+      description: 'Minimum role: administrator. Newest first. q finds the text in the person (subject or name) or what the
+        change was on (identifier or authority name); group chooses a kind of action. Accept: text/csv exports every
+        match, up to 100,000 events, as CSV.'
       responses:
         '200':
           description: Success
@@ -1290,6 +1293,25 @@ paths:
         '429':
           $ref: '#/components/responses/E429'
       parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description: Text to find in who or what.
+      - name: group
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - published
+          - verified
+          - access
+        description: 'published: drafts, publication and status; verified: verifications; access: roles, namespaces, domains,
+          settings and alerts.'
       - name: actor
         in: query
         required: false
@@ -2023,10 +2045,18 @@ components:
           format: date-time
         actor:
           type: string
+          description: "Who made the change: the identity provider's subject, or system:<name> for the registry's own work."
+        actorName:
+          type: string
+          description: Their name when they made the change.
         action:
           type: string
         subject:
           type: string
+          description: 'What it happened to: an authority identifier, draft id, namespace, group, domain or settings.'
+        subjectName:
+          type: string
+          description: The authority's current name, when the subject is an authority the caller can see.
         detail:
           type: object
       additionalProperties: false
@@ -2075,6 +2105,22 @@ components:
           type: boolean
         endpointChecks:
           type: boolean
+        auditRetentionYears:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Years audit events are kept (N9); 7 by default.
+        allowedPrivateNetworks:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+          description: 'Private networks, in CIDR form, that endpoint checks may reach (N6): within 10.0.0.0/8, 172.16.0.0/12,
+            192.168.0.0/16, 100.64.0.0/10 or fc00::/7. Loopback, link-local (cloud metadata) and other reserved space
+            are never reachable (decision 23).'
       additionalProperties: false
     Problem:
       type: object

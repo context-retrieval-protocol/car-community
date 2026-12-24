@@ -55,11 +55,11 @@ enum DraftState {
 }
 
 enum VerificationClaim {
-  publisher_identity      @map("publisher-identity")
-  registration_ownership  @map("registration-ownership")
-  authority_identity      @map("authority-identity")
-  authority_scope         @map("authority-scope")
-  endpoint_control        @map("endpoint-control")
+  publisher_identity     @map("publisher-identity")
+  registration_ownership @map("registration-ownership")
+  authority_identity     @map("authority-identity")
+  authority_scope        @map("authority-scope")
+  endpoint_control       @map("endpoint-control")
 
   @@map("verification_claim")
 }
@@ -101,24 +101,24 @@ enum Role {
 
 /// One row per registered authority: identity, status and visibility. The CAD itself lives in authority_versions.
 model Authority {
-  id                 String             @id @default(uuid()) @db.Uuid
-  authorityId        String             @unique @map("authority_id")
-  namespace          String
-  registration       RegistrationStatus @default(active)
-  operation          OperationStatus    @default(available)
-  statusReason       String?            @map("status_reason")
-  replacedBy         String?            @map("replaced_by")
-  plannedWithdrawal  DateTime?          @map("planned_withdrawal") @db.Date
-  visibilityLevel    VisibilityLevel    @default(public) @map("visibility_level")
-  visibilityGroups   String[]           @default([]) @map("visibility_groups")
-  currentVersion     Int                @map("current_version")
-  originType         OriginType         @default(direct) @map("origin_type")
-  originRegistry     String             @map("origin_registry")
-  originRetrievedAt  DateTime?          @map("origin_retrieved_at") @db.Timestamptz(3)
-  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                String             @id @default(uuid()) @db.Uuid
+  authorityId       String             @unique @map("authority_id")
+  namespace         String
+  registration      RegistrationStatus @default(active)
+  operation         OperationStatus    @default(available)
+  statusReason      String?            @map("status_reason")
+  replacedBy        String?            @map("replaced_by")
+  plannedWithdrawal DateTime?          @map("planned_withdrawal") @db.Date
+  visibilityLevel   VisibilityLevel    @default(public) @map("visibility_level")
+  visibilityGroups  String[]           @default([]) @map("visibility_groups")
+  currentVersion    Int                @map("current_version")
+  originType        OriginType         @default(direct) @map("origin_type")
+  originRegistry    String             @map("origin_registry")
+  originRetrievedAt DateTime?          @map("origin_retrieved_at") @db.Timestamptz(3)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  namespaceRef   Namespace            @relation(fields: [namespace], references: [name])
+  namespaceRef   Namespace          @relation(fields: [namespace], references: [name])
   versions       AuthorityVersion[]
   verifications  Verification[]
   endpointChecks EndpointCheck[]
@@ -131,15 +131,15 @@ model Authority {
 
 /// One unchangeable CAD per published version.
 model AuthorityVersion {
-  id            String   @id @default(uuid()) @db.Uuid
-  authorityRef  String   @map("authority_ref") @db.Uuid
-  version       Int
-  cad           Json     @db.JsonB
-  changedFields String[] @default([]) @map("changed_fields")
-  publishedBy   String   @map("published_by")
+  id              String   @id @default(uuid()) @db.Uuid
+  authorityRef    String   @map("authority_ref") @db.Uuid
+  version         Int
+  cad             Json     @db.JsonB
+  changedFields   String[] @default([]) @map("changed_fields")
+  publishedBy     String   @map("published_by")
   /// The publisher's name when the version was published (decision 19).
-  publishedByName String? @map("published_by_name")
-  publishedAt   DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
+  publishedByName String?  @map("published_by_name")
+  publishedAt     DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
 
   authority Authority @relation(fields: [authorityRef], references: [id])
 
@@ -151,25 +151,25 @@ model AuthorityVersion {
 
 /// A proposed CAD for a new authority or a change to one. At most one open draft per authority (partial unique index in SQL).
 model Draft {
-  id               String          @id @default(uuid()) @db.Uuid
-  authorityId      String?         @map("authority_id")
-  baseVersion      Int?            @map("base_version")
-  state            DraftState      @default(draft)
-  cad              Json            @db.JsonB
-  visibilityLevel  VisibilityLevel @default(public) @map("visibility_level")
-  visibilityGroups String[]        @default([]) @map("visibility_groups")
-  checks           Json            @default("[]") @db.JsonB
-  reviewNote       String?         @map("review_note")
+  id                   String          @id @default(uuid()) @db.Uuid
+  authorityId          String?         @map("authority_id")
+  baseVersion          Int?            @map("base_version")
+  state                DraftState      @default(draft)
+  cad                  Json            @db.JsonB
+  visibilityLevel      VisibilityLevel @default(public) @map("visibility_level")
+  visibilityGroups     String[]        @default([]) @map("visibility_groups")
+  checks               Json            @default("[]") @db.JsonB
+  reviewNote           String?         @map("review_note")
   /// URIs a registration request offered in support of the submission (CAR 13.9.5).
-  registrationEvidence String[]    @default([]) @map("registration_evidence")
-  createdBy        String          @map("created_by")
-  submittedBy      String?         @map("submitted_by")
+  registrationEvidence String[]        @default([]) @map("registration_evidence")
+  createdBy            String          @map("created_by")
+  submittedBy          String?         @map("submitted_by")
   /// The submitter's name when the draft was submitted (decision 19).
-  submittedByName  String?         @map("submitted_by_name")
-  submittedAt      DateTime?       @map("submitted_at") @db.Timestamptz(3)
-  revision         Int             @default(1)
-  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  submittedByName      String?         @map("submitted_by_name")
+  submittedAt          DateTime?       @map("submitted_at") @db.Timestamptz(3)
+  revision             Int             @default(1)
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([state])
   @@index([createdBy])
@@ -223,14 +223,14 @@ model Domain {
 
 /// A DNS name a publisher must prove control of before publishing under it.
 model Namespace {
-  name           String         @id
-  state          NamespaceState @default(pending)
-  challengeName  String         @map("challenge_name")
-  challengeValue String         @map("challenge_value")
-  verifiedAt     DateTime?      @map("verified_at") @db.Timestamptz(3)
-  lastCheckedAt  DateTime?      @map("last_checked_at") @db.Timestamptz(3)
+  name            String                @id
+  state           NamespaceState        @default(pending)
+  challengeName   String                @map("challenge_name")
+  challengeValue  String                @map("challenge_value")
+  verifiedAt      DateTime?             @map("verified_at") @db.Timestamptz(3)
+  lastCheckedAt   DateTime?             @map("last_checked_at") @db.Timestamptz(3)
   lastCheckResult NamespaceCheckResult? @map("last_check_result")
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
 
   authorities     Authority[]
   roleAssignments RoleAssignment[]
@@ -254,12 +254,14 @@ model RoleAssignment {
 
 /// Append-only history. The application role may only INSERT and SELECT (see the first migration).
 model AuditEvent {
-  id      String   @id @default(uuid()) @db.Uuid
-  at      DateTime @default(now()) @db.Timestamptz(3)
-  actor   String
-  action  String
-  subject String
-  detail  Json?    @db.JsonB
+  id        String   @id @default(uuid()) @db.Uuid
+  at        DateTime @default(now()) @db.Timestamptz(3)
+  actor     String
+  /// The actor's name when the change was made (decision 19).
+  actorName String?  @map("actor_name")
+  action    String
+  subject   String
+  detail    Json?    @db.JsonB
 
   @@index([at])
   @@index([subject])
@@ -269,15 +271,19 @@ model AuditEvent {
 
 /// Exactly one row (id = 1).
 model Settings {
-  id                 Int      @id @default(1) @db.SmallInt
-  name               String
-  operator           String
-  contact            String
-  reviewRequired     Boolean  @default(true) @map("review_required")
-  anonymousDiscovery Boolean  @default(false) @map("anonymous_discovery")
-  endpointChecks     Boolean  @default(true) @map("endpoint_checks")
-  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  updatedBy          String?  @map("updated_by")
+  id                     Int      @id @default(1) @db.SmallInt
+  name                   String
+  operator               String
+  contact                String
+  reviewRequired         Boolean  @default(true) @map("review_required")
+  anonymousDiscovery     Boolean  @default(false) @map("anonymous_discovery")
+  endpointChecks         Boolean  @default(true) @map("endpoint_checks")
+  /// N9: years audit events are kept (1 to 100).
+  auditRetentionYears    Int      @default(7) @map("audit_retention_years")
+  /// N6: private networks (CIDR) endpoint checks may reach.
+  allowedPrivateNetworks String[] @default([]) @map("allowed_private_networks")
+  updatedAt              DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy              String?  @map("updated_by")
 
   @@map("settings")
 }

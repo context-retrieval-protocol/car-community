@@ -17,6 +17,11 @@ export class AuditWriter {
 
   /** Records the entry inside the given transaction, so the change and its record commit together. */
   async record(tx: DbClient, ctx: RequestContext, entry: AuditEntry): Promise<void> {
-    await this.events.in(tx).append({ actor: ctx.caller.actor, ...entry, ...(entry.detail === undefined ? {} : { detail: entry.detail }) });
+    await this.events.in(tx).append({
+      actor: ctx.caller.actor,
+      ...(ctx.caller.isAnonymous ? {} : { actorName: ctx.caller.displayName }),
+      ...entry,
+      ...(entry.detail === undefined ? {} : { detail: entry.detail }),
+    });
   }
 }

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { ListFooter } from "@/components/common/data/ListFooter";
 import { type DataColumn, DataTable } from "@/components/common/data/DataTable";
@@ -6,7 +7,11 @@ import { ErrorState } from "@/components/common/feedback/ErrorState";
 import { LoadingState } from "@/components/common/feedback/LoadingState";
 import { PageHeader } from "@/components/common/layout/PageHeader";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { Button } from "@/components/ui/button";
 import { useDomains } from "@/hooks/use-registry";
+import { useSession } from "@/hooks/use-session";
+import { hasRole } from "@/lib/roles";
+import { AddDomainDialog } from "./AddDomainDialog";
 import { countOf } from "@/lib/format";
 import { authoritiesPath } from "@/lib/paths";
 import type { DomainEntry } from "@/services/registry.service";
@@ -39,12 +44,22 @@ const COLUMNS: DataColumn<DomainEntry>[] = [
 export function DomainsPage() {
   useDocumentTitle("Domains");
   const domains = useDomains();
+  const administrator = hasRole(useSession().data?.role, "administrator");
+  const [adding, setAdding] = useState(false);
   return (
     <>
       <PageHeader
         title="Domains"
         description="The areas of information that registered authorities declare. Sharing a domain does not mean sharing authority over everything in it."
+        actions={
+          administrator ? (
+            <Button type="button" variant="outline" onClick={() => setAdding(true)}>
+              Add domain
+            </Button>
+          ) : undefined
+        }
       />
+      {administrator && <AddDomainDialog open={adding} onOpenChange={setAdding} />}
       {domains.error ? (
         <ErrorState error={domains.error} onRetry={domains.refetch} />
       ) : domains.isPending ? (

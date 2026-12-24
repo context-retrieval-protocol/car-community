@@ -13,36 +13,14 @@ describe("Container", () => {
     expect(container.jobs.names()).toContain("rate-limits:prune");
   });
 
-  it("mounts every discovery, role, namespace, draft, review, registration, status, verification and endpoint-check operation", () => {
-    expect(container.v1Routers.flatMap((r) => r.operations).sort()).toEqual([
-      "addNamespace",
-      "approveDraft",
-      "assignRole",
-      "checkDraft",
-      "checkEndpoints",
-      "checkNamespace",
-      "createDraft",
-      "deleteDraft",
-      "getAuthority",
-      "getDraft",
-      "getEndpoints",
-      "getRegistryInfo",
-      "getVersionChanges",
-      "listAuthorities",
-      "listDomains",
-      "listDrafts",
-      "listNamespaces",
-      "listRoles",
-      "listVersions",
-      "recordVerification",
-      "removeRole",
-      "returnDraft",
-      "revokeVerification",
-      "saveDraft",
-      "setStatus",
-      "submitDraft",
-      "submitRegistration",
-    ]);
+  it("mounts every operation in the contract, once", () => {
+    const mounted = container.v1Routers.flatMap((r) => r.operations).sort();
+    expect(mounted).toEqual(container.contracts.allOperations().map((o) => o.operationId).sort());
+    expect(new Set(mounted).size).toBe(mounted.length);
+  });
+
+  it("schedules the hourly endpoint checks, the daily namespace recheck and the daily audit retention", () => {
+    expect(container.jobs.crontab().split("\n")).toEqual(expect.arrayContaining(["0 * * * * endpoint-checks:run", "0 3 * * * namespaces:recheck", "0 4 * * * audit:prune"]));
   });
 
   it("leaves every caller anonymous without an identity provider", () => {

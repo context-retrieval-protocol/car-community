@@ -45,3 +45,58 @@ export function isPublicAddress(address: string): boolean {
   if (family === 0) return false;
   return !blocked.check(address, family === 4 ? "ipv4" : "ipv6");
 }
+
+/**
+ * The private ranges an administrator may let endpoint checks reach (N6, decision 23): an organization's own networks.
+ * Loopback, link-local (cloud metadata), multicast and documentation space stay out of reach whatever the settings.
+ */
+const ALLOWABLE: [string, number, "ipv4" | "ipv6"][] = [
+  ["10.0.0.0", 8, "ipv4"],
+  ["172.16.0.0", 12, "ipv4"],
+  ["192.168.0.0", 16, "ipv4"],
+  ["100.64.0.0", 10, "ipv4"],
+  ["fc00::", 7, "ipv6"],
+];
+
+export interface Network {
+  address: string;
+  prefix: number;
+  family: "ipv4" | "ipv6";
+}
+
+/** A CIDR network, a.b.c.d/n or an IPv6 one; undefined when it is not one. */
+export function parseNetwork(cidr: string): Network | undefined {
+  const match = /^([^/\s]+)\/(\d{1,3})$/.exec(cidr.trim());
+  if (!match) return undefined;
+  const address = match[1] as string;
+  const prefix = Number(match[2]);
+  const version = isIP(address);
+  if (version === 0 || prefix > (version === 4 ? 32 : 128)) return undefined;
+  return { address, prefix, family: version === 4 ? "ipv4" : "ipv6" };
+}
+
+/** True when the whole network lies inside one of the ranges an administrator may allow. */
+export function isAllowableNetwork(network: Network): boolean {
+  return ALLOWABLE.some(([base, size, family]) => {
+    if (family !== network.family || network.prefix < size) return false;
+    const range = new BlockList();
+    range.addSubnet(base, size, family);
+    return range.check(network.address, family);
+  });
+}
+
+/**
+ * The address rule for endpoint checks: public addresses, and addresses in the private networks an administrator
+ * allowed. Networks outside the allowable ranges are ignored, so a bad setting can never open loopback or metadata.
+ */
+export function addressRule(allowedNetworks: string[]): (address: string) => boolean {
+  const allowed = new BlockList();
+  for (const network of allowedNetworks.map(parseNetwork)) {
+    if (network && isAllowableNetwork(network)) allowed.addSubnet(network.address, network.prefix, network.family);
+  }
+  return (address) => {
+    if (isPublicAddress(address)) return true;
+    const family = isIP(address);
+    return family !== 0 && allowed.check(address, family === 4 ? "ipv4" : "ipv6");
+  };
+}

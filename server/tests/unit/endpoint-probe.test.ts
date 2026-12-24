@@ -1,7 +1,7 @@
 import { createServer, request as httpRequest, type Server } from "node:http";
 import { createServer as createTcpServer, type AddressInfo, type Server as TcpServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { isPublicAddress } from "../../src/lib/net/address-policy.js";
+import { addressRule, isAllowableNetwork, isPublicAddress, parseNetwork } from "../../src/lib/net/address-policy.js";
 import { SafeEndpointProbe } from "../../src/lib/net/endpoint-probe.js";
 
 describe("isPublicAddress", () => {
@@ -27,6 +27,31 @@ describe("isPublicAddress", () => {
     "not an address",
   ])("refuses %s", (address) => {
     expect(isPublicAddress(address)).toBe(false);
+  });
+});
+
+describe("Private networks an administrator allows (N6, decision 23)", () => {
+  it("lets in public addresses and the allowed private networks, and nothing else", () => {
+    const allowed = addressRule(["10.20.0.0/16", "fd00:1::/48"]);
+    expect(allowed("8.8.8.8")).toBe(true);
+    expect(allowed("10.20.3.4")).toBe(true);
+    expect(allowed("fd00:1::5")).toBe(true);
+    expect(allowed("10.21.0.1")).toBe(false);
+    expect(allowed("192.168.1.1")).toBe(false);
+  });
+
+  it("never opens loopback, link-local or reserved space, whatever the settings say", () => {
+    const allowed = addressRule(["127.0.0.0/8", "169.254.0.0/16", "0.0.0.0/0", "::/0", "fe80::/10", "not a network"]);
+    for (const address of ["127.0.0.1", "169.254.169.254", "10.0.0.1", "::1", "fe80::1"]) expect(allowed(address)).toBe(false);
+  });
+
+  it("allows only networks wholly inside the private ranges", () => {
+    const allowable = (cidr: string) => {
+      const network = parseNetwork(cidr);
+      return Boolean(network && isAllowableNetwork(network));
+    };
+    for (const cidr of ["10.0.0.0/8", "10.20.0.0/16", "172.16.4.0/24", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7", "fd12:3456::/32"]) expect(allowable(cidr)).toBe(true);
+    for (const cidr of ["10.0.0.0/7", "172.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "8.8.8.0/24", "fe80::/10", "10.0.0.0", "10.0.0.0/33", "x/8"]) expect(allowable(cidr)).toBe(false);
   });
 });
 
@@ -65,6 +90,19 @@ describe("SafeEndpointProbe", () => {
       isAllowed: () => true,
       timeoutMs: 300,
     });
+
+  /** A probe whose name resolves to a private address, with the networks an administrator allowed. */
+  const inside = (address: string, allowed: string[]) =>
+    new SafeEndpointProbe(
+      { lookup: async () => [{ address, family: 4 }], request: (options, onResponse) => httpRequest({ ...options, host: "127.0.0.1", port }, onResponse), timeoutMs: 300 },
+      async () => allowed,
+    );
+
+  it("reaches a private address in a network an administrator allowed, and no other", async () => {
+    expect(await inside("10.20.0.5", ["10.20.0.0/16"]).probe("https://gateway.internal.example/mcp")).toEqual({ answered: true, detail: "Answered with HTTP 405." });
+    expect((await inside("10.21.0.5", ["10.20.0.0/16"]).probe("https://gateway.internal.example/mcp")).answered).toBe(false);
+    expect((await inside("127.0.0.1", ["127.0.0.0/8"]).probe("https://gateway.internal.example/mcp")).answered).toBe(false);
+  });
 
   it("counts any HTTP answer as answering, a 405 included", async () => {
     expect(await local().probe("https://context.acme.example/mcp")).toEqual({ answered: true, detail: "Answered with HTTP 405." });

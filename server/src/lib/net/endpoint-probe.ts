@@ -2,7 +2,7 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import type { ClientRequest, IncomingMessage } from "node:http";
 import type { RequestOptions } from "node:https";
 import { request as httpsRequest } from "node:https";
-import { isPublicAddress } from "./address-policy.js";
+import { addressRule, isPublicAddress } from "./address-policy.js";
 
 /** What a probe of a publisher's endpoint found. */
 export interface ProbeResult {
@@ -42,7 +42,14 @@ const DEFAULT_NETWORK: ProbeNetwork = {
 export class SafeEndpointProbe implements EndpointProbe {
   private readonly net: ProbeNetwork;
 
-  constructor(network: Partial<ProbeNetwork> = {}) {
+  /**
+   * allowedNetworks gives the private networks an administrator allowed (N6), read for each check so a change to the
+   * settings applies at once. Without it, or when the network is given whole, only public addresses are reached.
+   */
+  constructor(
+    network: Partial<ProbeNetwork> = {},
+    private readonly allowedNetworks?: () => Promise<string[]>,
+  ) {
     this.net = { ...DEFAULT_NETWORK, ...network };
   }
 
@@ -67,7 +74,8 @@ export class SafeEndpointProbe implements EndpointProbe {
         detail: code === "ENOTFOUND" || code === "ENODATA" ? "The name does not resolve." : "The name could not be looked up just now. Check again shortly.",
       };
     }
-    if (!addresses.length || addresses.some((a) => !this.net.isAllowed(a.address))) {
+    const isAllowed = this.allowedNetworks ? addressRule(await this.allowedNetworks()) : this.net.isAllowed;
+    if (!addresses.length || addresses.some((a) => !isAllowed(a.address))) {
       return { answered: false, detail: "The address is not on the public internet." };
     }
     const target = addresses[0] as { address: string; family: number };

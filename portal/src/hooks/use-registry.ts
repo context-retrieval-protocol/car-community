@@ -1,8 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type AuthorityFilters,
   type AuthorityResult,
+  type AuditFilters,
   type DomainEntry,
+  type InformationDomain,
+  type Settings,
   type EndpointList,
   type Draft,
   type DraftInput,
@@ -27,6 +30,8 @@ export const registryKeys = {
   registry: () => ["registry"] as const,
   roleAssignments: () => ["role-assignments"] as const,
   namespaces: () => ["namespaces"] as const,
+  audit: (filters: AuditFilters) => ["audit", filters] as const,
+  settings: () => ["settings"] as const,
 };
 
 export function useAuthorities(filters: AuthorityFilters) {
@@ -133,6 +138,37 @@ export function useVersionChanges(authorityId: string, version: string | undefin
 export function useDomains() {
   const service = useRegistryService();
   return usePagedQuery<DomainEntry>(registryKeys.domains(), (cursor) => service.listDomains(cursor));
+}
+
+/** One page of the audit log, newest first, as the filters choose (administrators only); the page before stays shown while the next loads. */
+export function useAuditPage(filters: AuditFilters, cursor: string | undefined) {
+  const service = useRegistryService();
+  return useQuery({ queryKey: [...registryKeys.audit(filters), cursor ?? "first"], queryFn: () => service.listAuditEvents(filters, cursor), placeholderData: keepPreviousData });
+}
+
+/** The settings with the ETag a change must name; read afresh each time the page opens. */
+export function useSettings() {
+  const service = useRegistryService();
+  return useQuery({ queryKey: registryKeys.settings(), queryFn: () => service.getSettings(), staleTime: 0 });
+}
+
+export function useSaveSettings() {
+  const service = useRegistryService();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ etag, settings }: { etag: string; settings: Settings }) => service.putSettings(etag, settings),
+    // The answer is the settings as saved, with their new ETag.
+    onSuccess: (saved) => queryClient.setQueryData(registryKeys.settings(), saved),
+  });
+}
+
+export function useSaveDomain() {
+  const service = useRegistryService();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (domain: InformationDomain) => service.putDomain(domain),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: registryKeys.domains() }),
+  });
 }
 
 export function useRoleAssignments() {

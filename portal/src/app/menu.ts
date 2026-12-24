@@ -1,8 +1,8 @@
-import { ClipboardCheck, FileText, Globe, Landmark, Layers, type LucideIcon, Plug, Users } from "lucide-react";
+import { ClipboardCheck, FileText, Globe, Landmark, Layers, type LucideIcon, Plug, ScrollText, Settings, Users } from "lucide-react";
 import type { ComponentType } from "react";
 import { ReviewCount } from "@/components/registry/ReviewCount";
 import { hasRole, type Role } from "@/lib/roles";
-import { ACCESS_PATH, CONNECT_PATH, DOMAINS_PATH, NAMESPACES_PATH, REGISTRATIONS_PATH, REVIEWS_PATH } from "@/lib/paths";
+import { ACCESS_PATH, AUDIT_PATH, CONNECT_PATH, DOMAINS_PATH, NAMESPACES_PATH, REGISTRATIONS_PATH, REVIEWS_PATH, SETTINGS_PATH } from "@/lib/paths";
 
 export interface MenuItem {
   to: string;
@@ -21,7 +21,7 @@ export interface MenuSection {
   items: MenuItem[];
 }
 
-/** The sidebar. Each page joins it in the plan step that builds the page (Publish with steps 8 and 9, Reviews with 10). */
+/** The sidebar. Each page joins it in the plan step that builds the page (Publish with steps 8 and 9, Reviews with 10, Audit log and Settings with 14). */
 export const MENU: MenuSection[] = [
   {
     label: "Discover",
@@ -42,7 +42,9 @@ export const MENU: MenuSection[] = [
     label: "Operate",
     items: [
       { to: REVIEWS_PATH, label: "Reviews", icon: ClipboardCheck, minimumRole: "reviewer", count: ReviewCount },
+      { to: AUDIT_PATH, label: "Audit log", icon: ScrollText, minimumRole: "administrator" },
       { to: ACCESS_PATH, label: "Access", icon: Users, minimumRole: "administrator" },
+      { to: SETTINGS_PATH, label: "Settings", icon: Settings, minimumRole: "administrator" },
     ],
   },
 ];

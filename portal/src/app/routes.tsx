@@ -2,6 +2,8 @@ import { Outlet, type RouteObject } from "react-router";
 import { AppShell } from "@/components/common/layout/AppShell";
 import { RequireRole } from "@/components/common/layout/RequireRole";
 import { AccessPage } from "@/pages/access/AccessPage";
+import { AuditPage } from "@/pages/audit/AuditPage";
+import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { NamespacesPage } from "@/pages/namespaces/NamespacesPage";
 import { RegisterPage } from "@/pages/register/RegisterPage";
 import { RegistrationsPage } from "@/pages/registrations/RegistrationsPage";
@@ -96,6 +98,22 @@ export const routes: RouteObject[] = [
         element: (
           <RequireRole minimum="administrator" title="Access">
             <AccessPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "audit",
+        element: (
+          <RequireRole minimum="administrator" title="Audit log">
+            <AuditPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "settings",
+        element: (
+          <RequireRole minimum="administrator" title="Settings">
+            <SettingsPage />
           </RequireRole>
         ),
       },

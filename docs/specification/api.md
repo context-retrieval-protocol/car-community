@@ -123,15 +123,21 @@ Availability (`operation`: `available`, `unavailable`, `degraded`) is the publis
 | GET | `/v1/namespaces` | Namespaces and proof state | Publisher |
 | POST | `/v1/namespaces` | Add one and get its DNS record | Administrator |
 | POST | `/v1/namespaces/{namespace}/check` | Check the DNS record | Administrator |
-
-A namespace is a domain name of two parts or more, stored in lower case. Adding one returns its TXT record: `_car.<namespace>` with `car-verify=<16 characters>`. A check sets `lastCheckResult` (`found`, `missing`, `mismatch` or `lookup-failed`): found verifies the namespace, and a verified one whose record is gone becomes `failed`. The record is returned until the namespace is verified. Reviewers and administrators list every namespace; a publisher lists only those it may publish under.
-| PUT | `/v1/domains/{domainId}` | Add or change a domain | Administrator |
+| PUT | `/v1/domains/{domainId}` | Add a domain, or change its name and description | Administrator |
 | GET | `/v1/role-assignments` | Role assignments | Administrator |
 | POST | `/v1/role-assignments` | Give a group a role | Administrator |
 | DELETE | `/v1/role-assignments/{assignmentId}` | Remove it | Administrator |
-| GET | `/v1/audit-events` | Search the log, or export with `Accept: text/csv` | Administrator |
-| GET | `/v1/settings` | Read settings | Administrator |
-| PUT | `/v1/settings` | Change settings | Administrator |
+| GET | `/v1/audit-events` | Search the log, or export it with `Accept: text/csv` | Administrator |
+| GET | `/v1/settings` | Read settings, with their `ETag` | Administrator |
+| PUT | `/v1/settings` | Change settings, with `If-Match` | Administrator |
+
+A namespace is a domain name of two parts or more, stored in lower case. Adding one returns its TXT record: `_car.<namespace>` with `car-verify=<16 characters>`. A check sets `lastCheckResult` (`found`, `missing`, `mismatch` or `lookup-failed`): found verifies the namespace, and a verified one whose record is gone becomes `failed`. The record is returned until the namespace is verified. Reviewers and administrators list every namespace; a publisher lists only those it may publish under.
+
+A domain's identifier is a URI and never changes: the path's and the body's must be the same (400 `id-mismatch`).
+
+The audit log lists every change newest first: who (`actor`, and `actorName` as it was then), what (`action`), on what (`subject`, and `subjectName`, the authority's current name, when the caller can see it) and when. `q` finds text in the person or what it was on; `group` chooses `published` (drafts, publication, status), `verified` (verifications) or `access` (roles, namespaces, domains, settings, alerts); `actor`, `action`, `subject`, `from` and `to` narrow it further. `Accept: text/csv` exports every match, up to 100,000 events, with a field a spreadsheet would run as a formula started with `'`. Nobody can change or remove an event: the application's database role may only add and read them (N9). Once a day the events older than the retention period (`auditRetentionYears`, 7 by default) are removed, by the one database function allowed to.
+
+Settings are the registry's `name`, `operator` and `contact`, and its policies: `reviewRequired`, `anonymousDiscovery`, `endpointChecks`, `auditRetentionYears` (1 to 100) and `allowedPrivateNetworks`, the private networks endpoint checks may reach (N6). Each network is CIDR inside 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 or fc00::/7; loopback, link-local (cloud metadata) and reserved space are never reachable (400 `network-not-allowed`, decision 23). A change applies at once on the instance that made it and within five seconds on the others, and the audit log records which settings changed.
 
 ### Errors
 
