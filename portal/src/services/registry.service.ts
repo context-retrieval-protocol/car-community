@@ -52,6 +52,17 @@ export type DraftState = Draft["state"];
 export type CheckReport = Schemas["CheckReport"];
 export type StatusInput = Schemas["Status"];
 export type VerificationInput = Schemas["VerificationInput"];
+export type AuditEvent = Schemas["AuditEvent"];
+export type Settings = Schemas["Settings"];
+export type InformationDomain = Schemas["InformationDomain"];
+
+/** What the Audit log page searches by. */
+export interface AuditFilters {
+  q?: string;
+  group?: "published" | "verified" | "access";
+  /** Only events at or after this time. */
+  from?: string;
+}
 export type Change = Schemas["Change"];
 export type VersionChanges = Schemas["VersionChanges"];
 export type CheckResult = Schemas["CheckResult"];
@@ -130,6 +141,32 @@ export class RegistryService {
     return unwrap(
       this.client.POST("/v1/authorities/{authorityId}/endpoint-checks", { params: { path: { authorityId }, query: endpointIds ? { endpointId: endpointIds } : {} } }),
     );
+  }
+
+  /** One page of the audit log as JSON (the operation also answers CSV, through exportAuditEvents). */
+  async listAuditEvents(filters: AuditFilters, cursor?: string): Promise<Page<AuditEvent>> {
+    const page = await unwrap(
+      this.client.GET("/v1/audit-events", { params: { query: { limit: PAGE_SIZE, ...filters, ...(cursor ? { cursor } : {}) } }, headers: { Accept: "application/json" } }),
+    );
+    return page as Page<AuditEvent>;
+  }
+
+  /** Every match as CSV, as the registry exports it. */
+  async exportAuditEvents(filters: AuditFilters): Promise<string> {
+    const csv = await unwrap(this.client.GET("/v1/audit-events", { params: { query: filters }, headers: { Accept: "text/csv" }, parseAs: "text" }));
+    return csv as unknown as string;
+  }
+
+  getSettings(): Promise<{ settings: Settings; etag: string }> {
+    return unwrapWithEtag(this.client.GET("/v1/settings")).then(({ data, etag }) => ({ settings: data, etag }));
+  }
+
+  putSettings(etag: string, settings: Settings): Promise<{ settings: Settings; etag: string }> {
+    return unwrapWithEtag(this.client.PUT("/v1/settings", { params: { header: { "If-Match": etag } }, body: settings })).then(({ data, etag: next }) => ({ settings: data, etag: next }));
+  }
+
+  putDomain(domain: InformationDomain): Promise<InformationDomain> {
+    return unwrap(this.client.PUT("/v1/domains/{domainId}", { params: { path: { domainId: domain.id } }, body: domain }));
   }
 
   recordVerification(authorityId: string, input: VerificationInput): Promise<Verification> {

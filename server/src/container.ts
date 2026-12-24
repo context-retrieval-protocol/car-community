@@ -49,6 +49,12 @@ import { EndpointCheckService } from "./services/authorities/endpoint-check.serv
 import { endpointCheckJob } from "./services/authorities/endpoint-check.jobs.js";
 import { namespaceRecheckJob } from "./services/namespaces/namespace.jobs.js";
 import { AlertService } from "./services/alerts/alert.service.js";
+import { AuditService } from "./services/audit/audit.service.js";
+import { auditRetentionJob } from "./services/audit/audit.jobs.js";
+import { AuditController } from "./v1/audit/audit.controller.js";
+import { AuditRouter } from "./v1/audit/audit.router.js";
+import { SettingsController } from "./v1/settings/settings.controller.js";
+import { SettingsRouter } from "./v1/settings/settings.router.js";
 import { type Mailer, NoMailer, SmtpMailer } from "./lib/mail/mailer.js";
 import { RegistrationsController } from "./v1/registrations/registrations.controller.js";
 import { RegistrationsRouter } from "./v1/registrations/registrations.router.js";
@@ -99,6 +105,7 @@ export interface Container {
     status: StatusService;
     verifications: VerificationService;
     endpointChecks: EndpointCheckService;
+    audit: AuditService;
     registrations: RegistrationService;
     settings: SettingsService;
     seed: SeedImportService;
@@ -132,14 +139,16 @@ export interface ContainerOptions {
 
 export function createContainer(config: Config, options: ContainerOptions = {}): Container {
   const db = options.db ?? createDb(config.DATABASE_URL, config.DATABASE_POOL_MAX);
-  const deps: ServiceDependencies = { db, audit: new AuditWriter(new AuditEventRepository(db)) };
+  const auditEvents = new AuditEventRepository(db);
+  const deps: ServiceDependencies = { db, audit: new AuditWriter(auditEvents) };
   const contracts = Contracts.instance();
 
   const authorityRepository = new AuthorityRepository(db);
   const settings = new SettingsService(deps, new SettingsRepository(db));
   const presenter = new CadPresenter(config.REGISTRY_ID ?? config.PUBLIC_URL);
   const draftRepository = new DraftRepository(db);
-  const endpointProbe = options.endpointProbe ?? new SafeEndpointProbe();
+  // Endpoint checks reach public addresses, and the private networks an administrator allowed (N6).
+  const endpointProbe = options.endpointProbe ?? new SafeEndpointProbe({}, () => settings.allowedPrivateNetworks());
   const mailer = options.mailer ?? (config.SMTP_URL ? new SmtpMailer(config.SMTP_URL, config.ALERT_FROM) : new NoMailer());
   const alerts = new AlertService(deps, mailer, config.ALERT_EMAILS, logger("alerts"), config.PUBLIC_URL);
   const authorityService = new AuthorityService(deps, authorityRepository, presenter);
@@ -164,6 +173,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
     authorities: authorityService,
     domains: new DomainService(deps, new DomainRepository(db)),
     namespaces: new NamespaceService(deps, new NamespaceRepository(db), options.txtResolver ?? new DnsTxtResolver(), alerts),
+    audit: new AuditService(deps, auditEvents),
     endpointChecks: new EndpointCheckService(deps, authorityRepository, new AuthorityWriter(db), endpointProbe, settings, authorityService),
     drafts,
     review,
@@ -196,7 +206,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
   const discoveryAccess = contracts.operation("listAuthorities");
   const jobs = new JobRegistry().register(rateLimitPruneJob(new RateLimitRepository(db)));
   if (signInParts) jobs.register(sessionPruneJob(signInParts.service));
-  jobs.register(endpointCheckJob(services.endpointChecks), namespaceRecheckJob(services.namespaces));
+  jobs.register(endpointCheckJob(services.endpointChecks), namespaceRecheckJob(services.namespaces), auditRetentionJob(auditEvents));
 
   return {
     config,
@@ -214,6 +224,8 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
       new NamespacesRouter(routerDeps, new NamespacesController(services.namespaces)),
       new DraftsRouter(routerDeps, new DraftsController(services.drafts, services.review)),
       new RegistrationsRouter(routerDeps, new RegistrationsController(services.registrations)),
+      new AuditRouter(routerDeps, new AuditController(services.audit)),
+      new SettingsRouter(routerDeps, new SettingsController(settings)),
       new RegistryRouter(routerDeps, new RegistryController(new RegistryInfoService(contracts, presenter.registryId))),
     ],
     mcp,

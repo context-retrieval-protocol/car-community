@@ -54,7 +54,7 @@ describe("Visibility.canSee (F17)", () => {
 });
 
 describe("SettingsService", () => {
-  const row: SettingsRow = { name: "R", operator: "O", contact: "C", reviewRequired: true, anonymousDiscovery: true, endpointChecks: true, updatedAt: new Date() };
+  const row: SettingsRow = { name: "R", operator: "O", contact: "C", reviewRequired: true, anonymousDiscovery: true, endpointChecks: true, auditRetentionYears: 7, allowedPrivateNetworks: [], updatedAt: new Date() };
 
   it("reads the settings again only after five seconds", async () => {
     const get = vi.fn(async () => row);

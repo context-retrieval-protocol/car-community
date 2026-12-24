@@ -120,7 +120,10 @@ export async function resetRegistry(db: PrismaClient, settings: { anonymousDisco
     db.rateLimit.deleteMany(),
     db.session.deleteMany(),
     db.signInRequest.deleteMany(),
-    db.settings.update({ where: { id: 1 }, data: { reviewRequired: true, ...settings } }),
+    db.settings.update({
+      where: { id: 1 },
+      data: { reviewRequired: true, endpointChecks: true, auditRetentionYears: 7, allowedPrivateNetworks: [], ...settings },
+    }),
   ]);
 }
 

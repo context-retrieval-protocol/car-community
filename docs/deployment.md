@@ -55,7 +55,11 @@ Authorities are registered under a namespace, a domain name: `urn:car:<namespace
 
 A draft's endpoint check sends one HTTPS request to each endpoint the publisher lists, so the registry needs outbound HTTPS. It refuses, without connecting, any name that resolves to a private, loopback, link-local (cloud metadata) or reserved address, follows no redirect and waits five seconds at most.
 
-The same check runs at the top of every hour for every authority that is not withdrawn, four at a time, and when a publisher presses **Check now** on the Endpoints page (`POST /v1/authorities/{authorityId}/endpoint-checks`). The newest result of each endpoint is kept and shown; it never changes an authority's status, availability or verifications. Administrators turn the hourly run off with the endpoint-checks setting. Scheduled work runs in the job worker (`RUN_JOBS_IN_PROCESS`): with more than one instance, graphile-worker runs each scheduled job once.
+The same check runs at the top of every hour for every authority that is not withdrawn, four at a time, and when a publisher presses **Check now** on the Endpoints page (`POST /v1/authorities/{authorityId}/endpoint-checks`). The newest result of each endpoint is kept and shown; it never changes an authority's status, availability or verifications. Administrators turn the hourly run off with the endpoint-checks setting, and may let checks reach private networks of their own (an internal gateway's range, for example) on the Settings page; loopback and cloud metadata addresses are never reached. Scheduled work runs in the job worker (`RUN_JOBS_IN_PROCESS`): with more than one instance, graphile-worker runs each scheduled job once.
+
+## Audit retention
+
+Audit events are kept for seven years unless an administrator changes the period on the Settings page (N9). Every day at 04:00 the job worker calls `car_prune_audit_events()`, which removes the older ones; the application's own database role cannot change or remove an event in any other way.
 
 ## Alerts
 
