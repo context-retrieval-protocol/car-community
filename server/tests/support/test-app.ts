@@ -106,6 +106,15 @@ export function expectContract(res: Response, operationId: string, status: numbe
   expect(check.ok ? [] : check.issues).toEqual([]);
 }
 
+/**
+ * Just after the newest audit event, by the database's own clock: a test looks only at events after this, since the
+ * audit log keeps every test's entries. The process's clock cannot be used: it is not the database's.
+ */
+export async function auditMark(db: PrismaClient): Promise<Date> {
+  const newest = await db.auditEvent.findFirst({ orderBy: { at: "desc" }, select: { at: true } });
+  return new Date((newest?.at.getTime() ?? 0) + 1);
+}
+
 /** Empties the registry's tables (the audit log stays: it cannot be emptied) and sets anonymous discovery and review (on unless given). */
 export async function resetRegistry(db: PrismaClient, settings: { anonymousDiscovery: boolean; reviewRequired?: boolean }): Promise<void> {
   await db.$transaction([

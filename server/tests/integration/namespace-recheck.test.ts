@@ -4,7 +4,7 @@ import { Caller } from "../../src/lib/caller.js";
 import type { RequestContext } from "../../src/lib/request-context.js";
 import { silentLog } from "../support/fixtures.js";
 import { testDb } from "../support/database.js";
-import { AS, as, RecordingMailer, resetRegistry, StubTxtResolver, testApp, testContainer } from "../support/test-app.js";
+import { AS, as, auditMark, RecordingMailer, resetRegistry, StubTxtResolver, testApp, testContainer } from "../support/test-app.js";
 
 const db = testDb();
 const dns = new StubTxtResolver();
@@ -28,7 +28,7 @@ const alerts = (name: string) => db.auditEvent.findMany({ where: { action: "aler
 
 beforeEach(async () => {
   await resetRegistry(db, { anonymousDiscovery: true });
-  since = new Date();
+  since = await auditMark(db);
   dns.records.clear();
   dns.asked.length = 0;
   mailer.sent.length = 0;
