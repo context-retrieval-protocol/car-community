@@ -283,6 +283,8 @@ export interface StatusChange {
   operation: OperationStatus;
   statusReason: string | null;
   replacedBy: string | null;
+  /** Left as it is when absent. */
+  plannedWithdrawal?: Date | null;
 }
 
 /** Writes: publication of versions and status changes. Each runs inside the calling service's transaction. */
@@ -305,6 +307,15 @@ export class AuthorityWriter extends BaseRepository {
 
   async setStatus(authorityRef: string, status: StatusChange): Promise<void> {
     await this.client.authority.update({ where: { id: authorityRef }, data: status });
+  }
+
+  /**
+   * Changes the status if the authority has not changed since it was read (its last change time, which the ETag
+   * carries); false otherwise, so two people changing one authority's status cannot both succeed.
+   */
+  async changeStatus(authorityRef: string, readAt: Date, status: StatusChange): Promise<boolean> {
+    const result = await this.client.authority.updateMany({ where: { id: authorityRef, updatedAt: readAt }, data: status });
+    return result.count === 1;
   }
 
   async setVisibility(authorityRef: string, level: "public" | "signed_in" | "groups", groups: string[]): Promise<void> {

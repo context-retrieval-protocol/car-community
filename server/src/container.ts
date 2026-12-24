@@ -43,6 +43,7 @@ import { DraftPresenter } from "./services/drafts/draft-presenter.js";
 import { ReviewService } from "./services/drafts/review.service.js";
 import { RegistrationService } from "./services/drafts/registration.service.js";
 import { Publication } from "./services/authorities/publication.js";
+import { StatusService } from "./services/authorities/status.service.js";
 import { RegistrationsController } from "./v1/registrations/registrations.controller.js";
 import { RegistrationsRouter } from "./v1/registrations/registrations.router.js";
 import { DraftRepository } from "./repositories/draft.repository.js";
@@ -89,6 +90,7 @@ export interface Container {
     namespaces: NamespaceService;
     drafts: DraftService;
     review: ReviewService;
+    status: StatusService;
     registrations: RegistrationService;
     settings: SettingsService;
     seed: SeedImportService;
@@ -130,6 +132,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
   const authorityService = new AuthorityService(deps, authorityRepository, presenter);
   const publication = new Publication(authorityRepository, new AuthorityWriter(db), presenter.registryId);
   const draftPresenter = new DraftPresenter(authorityRepository);
+  const status = new StatusService(deps, authorityRepository, new AuthorityWriter(db), presenter);
   const draftChecks = new DraftChecks({
     contracts,
     authorities: authorityRepository,
@@ -149,6 +152,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
     namespaces: new NamespaceService(deps, new NamespaceRepository(db), options.txtResolver ?? new DnsTxtResolver()),
     drafts,
     review,
+    status,
     registrations: new RegistrationService(authorityRepository, draftRepository, drafts, review, publication),
     settings,
     seed: new SeedImportService(deps, contracts, {
@@ -187,7 +191,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
     health: new HealthController(new HealthService(deps, options.probes ?? [])),
     services,
     v1Routers: [
-      new AuthoritiesRouter(routerDeps, new AuthoritiesController(services.authorities)),
+      new AuthoritiesRouter(routerDeps, new AuthoritiesController(services.authorities, services.status)),
       new DomainsRouter(routerDeps, new DomainsController(services.domains)),
       new RoleAssignmentsRouter(routerDeps, new RoleAssignmentsController(services.access)),
       new NamespacesRouter(routerDeps, new NamespacesController(services.namespaces)),

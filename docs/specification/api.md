@@ -101,6 +101,19 @@ The answer's status gives its `result`: 202 `pending-review`, 200 `accepted` (re
 | POST | `/v1/authorities/{authorityId}/verifications` | Record a verified claim | Reviewer |
 | DELETE | `/v1/authorities/{authorityId}/verifications/{verificationId}` | Revoke it | Reviewer |
 
+A status change sends `If-Match` with the authority's `ETag` (from `GET /v1/authorities/{authorityId}`); a stale one returns 412. It needs no review and publishes no new version, since the description does not change, and it answers the CAD with its new status and `ETag`. Who may move an authority (decision 20):
+
+| From | To | Who |
+| --- | --- | --- |
+| `active` | `deprecated`, `withdrawn` | Publisher of its namespace |
+| `deprecated` | `active`, `withdrawn` | Publisher of its namespace |
+| `active`, `deprecated` | `suspended` | Administrator |
+| `suspended` | `active`, `deprecated`, `withdrawn` | Administrator |
+| `pending` | `active`, `withdrawn` | Administrator |
+| `withdrawn` | Nothing: withdrawal is permanent (409 `withdrawn`) | |
+
+Availability (`operation`: `available`, `unavailable`, `degraded`) is the publisher's to set at any time with the same request. Suspension and withdrawal need a reason (`statusDescription`, 400 `reason-required`), shown to agents and people. A deprecated or withdrawn authority may name its replacement (`replacedBy`, another authority the caller can see that is not withdrawn), and a deprecated one a planned withdrawal date, today or later; both are published under the CAD's extensions as `car:replacedBy` and `car:plannedWithdrawal`. Reinstating drops them. A withdrawn authority keeps its record and every version, is returned by discovery only when asked for (`registration=withdrawn`), offers no endpoints, and is always `unavailable`; its identifier is never used again, by a new registration or a change.
+
 ### Administration
 
 | Method | Path | Purpose | Role |

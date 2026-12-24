@@ -118,7 +118,7 @@ describe("Withdrawn authority", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Withdrawn on 30 Sep 2026" })).toBeInTheDocument();
     expect(screen.getByText("The systems it described were retired.")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Replaced by Enterprise Architecture Authority" })).toHaveAttribute("href", PATH);
-    expect(screen.getByText("No longer offered for connection")).toBeInTheDocument();
+    expect(screen.getByText("Removed on withdrawal")).toBeInTheDocument();
     expect(screen.getByText("None")).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Authority" })).toBeNull();
     expect(screen.queryByText("Available")).toBeNull();

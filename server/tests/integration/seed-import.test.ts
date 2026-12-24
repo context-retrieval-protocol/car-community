@@ -33,8 +33,9 @@ describe("Seed import", () => {
   });
 
   it("records each import in the audit log as the seed", async () => {
-    const events = await db.auditEvent.findMany({ where: { action: "authority.imported", subject: "urn:car:acme.example:architecture" } });
-    expect(events.at(-1)).toMatchObject({ actor: "system:seed", detail: { version: 1 } });
+    // The audit log keeps entries from every test file, so read the newest: this file's import, made just before.
+    const newest = await db.auditEvent.findFirst({ where: { action: "authority.imported", subject: "urn:car:acme.example:architecture" }, orderBy: { at: "desc" } });
+    expect(newest).toMatchObject({ actor: "system:seed", detail: { version: 1 } });
   });
 
   it("changes status without a new version when only the status changed", async () => {

@@ -8,6 +8,7 @@ import {
   type Namespace,
   type RoleAssignment,
   type RoleAssignmentInput,
+  type StatusInput,
   type VersionEntry,
 } from "@/services/registry.service";
 import { useRegistryService } from "@/services/registry-context";
@@ -54,6 +55,28 @@ export function useEndpoints(authorityId: string) {
 export function useVersions(authorityId: string) {
   const service = useRegistryService();
   return usePagedQuery<VersionEntry>(registryKeys.versions(authorityId), (cursor) => service.listVersions(authorityId, cursor));
+}
+
+/** The authority as a status change starts from, with its ETag; read afresh each time the dialog opens. */
+export function useAuthorityForChange(authorityId: string, enabled: boolean) {
+  const service = useRegistryService();
+  // Its own key, outside the authority's: a change refreshes the authority's pages, never the form it was made from.
+  return useQuery({ queryKey: ["status-change", authorityId], queryFn: () => service.getAuthorityForChange(authorityId), enabled, gcTime: 0, staleTime: 0 });
+}
+
+/** A status change shows on the authority's pages and in every list that names its status. */
+export function useSetStatus() {
+  const service = useRegistryService();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ authorityId, etag, input }: { authorityId: string; etag: string; input: StatusInput }) => service.setStatus(authorityId, etag, input),
+    onSuccess: (cad) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: registryKeys.authority(cad.authorityId) }),
+        queryClient.invalidateQueries({ queryKey: ["authorities"] }),
+        queryClient.invalidateQueries({ queryKey: ["registered"] }),
+      ]),
+  });
 }
 
 export function useVersionChanges(authorityId: string, version: string | undefined) {

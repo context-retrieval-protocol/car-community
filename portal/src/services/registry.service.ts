@@ -50,6 +50,7 @@ export type Draft = Schemas["Draft"];
 export type DraftInput = Schemas["DraftInput"];
 export type DraftState = Draft["state"];
 export type CheckReport = Schemas["CheckReport"];
+export type StatusInput = Schemas["Status"];
 export type Change = Schemas["Change"];
 export type VersionChanges = Schemas["VersionChanges"];
 export type CheckResult = Schemas["CheckResult"];
@@ -111,6 +112,16 @@ export class RegistryService {
 
   getAuthority(authorityId: string): Promise<AuthorityDescription> {
     return unwrap(this.client.GET("/v1/authorities/{authorityId}", { params: { path: { authorityId } } }));
+  }
+
+  /** The authority with the ETag a status change must name. */
+  getAuthorityForChange(authorityId: string): Promise<{ description: AuthorityDescription; etag: string }> {
+    return unwrapWithEtag(this.client.GET("/v1/authorities/{authorityId}", { params: { path: { authorityId } } })).then(({ data, etag }) => ({ description: data, etag }));
+  }
+
+  /** Changes registration status or availability; the answer is the CAD with its new status. */
+  setStatus(authorityId: string, etag: string, input: StatusInput): Promise<Cad> {
+    return unwrap(this.client.PUT("/v1/authorities/{authorityId}/status", { params: { path: { authorityId }, header: { "If-Match": etag } }, body: input }));
   }
 
   getRegistryInfo(): Promise<RegistryInfo> {
