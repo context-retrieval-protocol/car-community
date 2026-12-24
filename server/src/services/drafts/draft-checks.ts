@@ -30,13 +30,18 @@ const list = <T>(value: unknown): T[] => (Array.isArray(value) ? (value.filter((
 export class DraftChecks {
   constructor(private readonly deps: DraftCheckDependencies) {}
 
-  async run(ctx: RequestContext, draft: DraftRow): Promise<CheckResult[]> {
+  /**
+   * Runs the six checks. When a reviewer runs them before approving (reviewing), the namespace check still needs a
+   * proved namespace but not the reviewer's own right to publish under it: that right was the submitter's, checked
+   * when the draft was submitted.
+   */
+  async run(ctx: RequestContext, draft: DraftRow, options: { reviewing?: boolean } = {}): Promise<CheckResult[]> {
     const cad = draft.cad;
     const endpoints = list<{ uri?: unknown; authoritySelector?: unknown }>(cad.mcpEndpoints);
     const groups = await Promise.all([
       this.schema(cad),
       this.identifier(draft),
-      this.namespace(ctx, draft.authorityId),
+      this.namespace(ctx, draft.authorityId, options.reviewing ?? false),
       this.endpoints(endpoints),
       this.selectors(draft.authorityId, endpoints),
       this.overlap(draft.authorityId, list<{ id?: unknown }>(cad.domains)),
@@ -70,13 +75,13 @@ export class DraftChecks {
   }
 
   /** The namespace is registered, its control proved (F18), and the caller may publish under it (F24). */
-  private async namespace(ctx: RequestContext, authorityId: string): Promise<CheckResult[]> {
+  private async namespace(ctx: RequestContext, authorityId: string, reviewing: boolean): Promise<CheckResult[]> {
     const name = namespaceOf(authorityId);
     const path = "/cad/authorityId";
     const row = name ? await this.deps.namespaces.find(name) : undefined;
     if (!row) return [fail("namespace", path, `the namespace ${name || "(none)"} is not registered`)];
     if (row.state !== "verified") return [fail("namespace", path, `control of ${name} is not proved yet`)];
-    if (!ctx.caller.mayPublishUnder(name)) return [fail("namespace", path, `you may not publish under ${name}`)];
+    if (!reviewing && !ctx.caller.mayPublishUnder(name)) return [fail("namespace", path, `you may not publish under ${name}`)];
     return [{ check: "namespace", passed: true }];
   }
 

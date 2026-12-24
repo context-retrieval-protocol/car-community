@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authorityIdOf, emptyForm, fromCad, toCad, toVisibility } from "@/pages/register/register-form";
 import type { CheckResult, Draft } from "@/services/registry.service";
-import { authorityPage, domain, result } from "../support/fixtures";
+import { authorityPage, cad as cadFixture, description, domain, problem, result } from "../support/fixtures";
 import { authorities, FakeRegistry, page } from "../support/fake-registry";
 import { renderRoute } from "../support/render";
 
@@ -82,6 +82,65 @@ describe("The Register form's CAD (register-form)", () => {
   });
 });
 
+describe("Changing a CAD the form was filled from (register-form)", () => {
+  // A published CAD carries more than the form shows: a second domain, endpoint details, capability versions, extensions.
+  const published = () => ({
+    ...cadFixture(),
+    domains: [
+      { id: "urn:car:domain:architecture", name: "Architecture", description: "Architecture decisions" },
+      { id: "urn:car:domain:legal", name: "Legal", description: "Legal records" },
+    ],
+  });
+
+  it("keeps everything when nothing was changed, without the fields only the registry writes", () => {
+    const base = published();
+    const cad = toCad(fromCad(base, { level: "public" }), DOMAINS, base);
+    const { version: _v, status: _s, verification: _vf, createdAt: _c, updatedAt: _u, ...declared } = base;
+    expect(cad).toEqual(declared);
+  });
+
+  it("writes only what changed, and keeps what the form does not show", () => {
+    const base = published();
+    const form = fromCad(base, { level: "public" });
+    const cad = toCad({ ...form, description: "Revised.", notCovered: "Contract terms." }, DOMAINS, base) as typeof base;
+    expect(cad.description).toBe("Revised.");
+    expect(cad.scope).toEqual({ ...base.scope, limitations: ["Contract terms."] });
+    expect(cad.domains).toEqual(base.domains);
+    expect(cad.extensions).toEqual(base.extensions);
+    expect(cad.mcpEndpoints).toEqual(base.mcpEndpoints);
+    expect(cad.capabilities).toEqual(base.capabilities);
+  });
+
+  it("changes an endpoint's address and keeps its identifier and the details the form has no field for", () => {
+    const base = published();
+    const form = fromCad(base, { level: "public" });
+    const cad = toCad({ ...form, endpoints: [{ ...form.endpoints[0]!, uri: "https://gateway.acme.example/mcp" }] }, DOMAINS, base) as typeof base;
+    expect(cad.mcpEndpoints).toEqual([{ ...base.mcpEndpoints[0], uri: "https://gateway.acme.example/mcp" }]);
+    expect(cad.protocolSupport).toEqual(base.protocolSupport);
+  });
+
+  it("replaces the domain the form shows and keeps the others", () => {
+    const base = { ...published(), domains: [published().domains[0]!, { id: "urn:car:domain:data", name: "Data", description: "Data governance" }] };
+    const cad = toCad({ ...fromCad(base, { level: "public" }), domainId: "urn:car:domain:legal" }, DOMAINS, base) as typeof base;
+    expect(cad.domains.map((d) => d.id)).toEqual(["urn:car:domain:legal", "urn:car:domain:data"]);
+  });
+
+  it("keeps each capability's versions, and an endpoint names only supported ones", () => {
+    const base = published();
+    const form = fromCad(base, { level: "public" });
+    const cad = toCad({ ...form, capabilities: ["urn:crp:capability:context-graph"] }, DOMAINS, base) as typeof base;
+    expect(cad.capabilities.find((c) => c.capabilityId === "urn:crp:capability:context-resolution")).toEqual({ capabilityId: "urn:crp:capability:context-resolution", supported: false, versions: ["0.1"] });
+    expect(cad.capabilities.find((c) => c.capabilityId === "urn:crp:capability:context-graph")?.supported).toBe(true);
+    expect(cad.mcpEndpoints[0]).not.toHaveProperty("capabilityIds");
+  });
+
+  it("removes a field the publisher emptied", () => {
+    const base = published();
+    const cad = toCad({ ...fromCad(base, { level: "public" }), documentation: "" }, DOMAINS, base);
+    expect(cad).not.toHaveProperty("documentation");
+  });
+});
+
 describe("Register page (F9, F10)", () => {
   it("follows the board: identity, scope, endpoint, semantic model and visibility, with Submit for review held back", async () => {
     renderRoute("/registrations/new", registry().fake);
@@ -115,6 +174,8 @@ describe("Register page (F9, F10)", () => {
     expect(field("Address")).toHaveAttribute("aria-invalid", "true");
     expect(field("Address")).toHaveAccessibleDescription("No answer from this address.");
     expect(screen.getByText(/^Draft saved at \d\d:\d\d\.$/)).toBeInTheDocument();
+    // A draft that fails a check cannot be submitted.
+    expect(screen.getByRole("button", { name: "Submit for review" })).toBeDisabled();
   });
 
   it("saves again with the draft's ETag after more changes", async () => {
@@ -159,6 +220,84 @@ describe("Register page (F9, F10)", () => {
     expect(await screen.findByDisplayValue("Saved One")).toBeInTheDocument();
     expect(field("Who can find it")).toHaveValue("public");
     expect(screen.getAllByLabelText("Passed")).toHaveLength(6);
+  });
+});
+
+describe("Submitting and changing (F9, F13)", () => {
+  /** A form filled until its first save, with every check passed. */
+  async function savedForm(fake: FakeRegistry) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderRoute("/registrations/new", fake);
+    await screen.findByRole("heading", { level: 1, name: "Register an authority" });
+    type("Short identifier", "records-retention");
+    await act(async () => vi.advanceTimersByTime(1600));
+    await waitFor(() => expect(screen.getAllByLabelText("Passed")).toHaveLength(6));
+  }
+
+  it("submits a saved draft that passes every check, with its ETag, then shows Registrations", async () => {
+    const { fake } = registry();
+    fake
+      .onMethod("POST", /^\/v1\/drafts\/d1\/submit$/, (_url) => ({ body: { ...draftFrom({ cad: { authorityId: "urn:car:acme.example:records-retention" }, visibility: { level: "public" } }), state: "in_review" }, headers: { etag: '"2"' } }))
+      .on(/^\/v1\/drafts$/, page([]))
+      .on(/^\/v1\/authorities$/, { body: authorityPage([]) });
+    await savedForm(fake);
+    const submit = screen.getByRole("button", { name: "Submit for review" });
+    expect(submit).toBeEnabled();
+    // A change not saved yet holds it back again.
+    type("Name", "Retention");
+    expect(submit).toBeDisabled();
+    await act(async () => vi.advanceTimersByTime(1600));
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    expect(await screen.findByRole("heading", { level: 1, name: "Registrations" })).toBeInTheDocument();
+    expect(fake.callsTo("POST", /\/submit$/)[0]?.headers?.["if-match"]).toBe('"2"');
+  });
+
+  it("shows the checks that fail on submission in the checklist and at their fields", async () => {
+    const { fake } = registry();
+    const failure = { check: "endpoint", passed: false, path: "/cad/mcpEndpoints/0/uri", message: "No answer from this address." };
+    fake.onMethod("POST", /\/submit$/, { status: 422, body: { ...problem(422, "One or more checks failed", "The draft does not pass every check yet."), errors: [failure] } });
+    await savedForm(fake);
+    fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+    expect(await screen.findByText("The draft does not pass every check yet.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Not yet")).toBeInTheDocument();
+    expect(field("Address")).toHaveAccessibleDescription("No answer from this address.");
+  });
+
+  it("shows a draft in review as it is, with nothing to change", async () => {
+    const cad = toCad({ ...emptyForm("acme.example"), name: "Waiting One", shortId: "waiting-one" }, DOMAINS);
+    const draft = { ...draftFrom({ cad, visibility: { level: "public" } }, "d9"), state: "in_review" as const, submittedAt: "2026-12-23T10:00:00Z", checks: ALL_PASS };
+    renderRoute("/registrations/drafts/d9", registry().fake.on(/^\/v1\/drafts\/d9$/, { body: draft, headers: { etag: '"3"' } }));
+    expect(await screen.findByText("Submitted for review on 23 Dec 2026. It cannot be changed while it waits.")).toBeInTheDocument();
+    expect(field("Name")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Submit for review" })).toBeDisabled();
+  });
+
+  it("starts a change from the published CAD, keeping what the form does not show", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const id = "urn:car:acme.example:architecture";
+    const { fake, saved } = registry();
+    fake.on(/^\/v1\/drafts$/, page([])).on(/^\/v1\/authorities\/[^/]+$/, { body: description() });
+    renderRoute(`/registrations/new?authority=${encodeURIComponent(id)}`, fake);
+    expect(await screen.findByRole("heading", { level: 1, name: "Edit Enterprise Architecture Authority" })).toBeInTheDocument();
+    expect(fake.requestsTo(/^\/v1\/drafts$/)[0]?.searchParams.get("authorityId")).toBe(id);
+    expect(field("Short identifier")).toBeDisabled();
+    expect(field("Namespace")).toBeDisabled();
+    type("Description", "Revised.");
+    await act(async () => vi.advanceTimersByTime(1600));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    const sent = (saved[0]!.body as { cad: Record<string, unknown> }).cad;
+    const { version: _v, status: _s, verification: _vf, createdAt: _c, updatedAt: _u, ...declared } = cadFixture();
+    expect(sent).toEqual({ ...declared, description: "Revised." });
+  });
+
+  it("opens the authority's open draft instead of starting a second one", async () => {
+    const open = { ...draftFrom({ cad: { authorityId: "urn:car:acme.example:architecture", name: "Open One" }, visibility: { level: "public" } }, "d7"), baseVersion: "4" };
+    const fake = registry().fake.on(/^\/v1\/drafts$/, page([open])).on(/^\/v1\/drafts\/d7$/, { body: open, headers: { etag: '"5"' } });
+    const { router } = renderRoute(`/registrations/new?authority=${encodeURIComponent("urn:car:acme.example:architecture")}`, fake);
+    expect(await screen.findByDisplayValue("Open One")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/registrations/drafts/d7");
   });
 });
 

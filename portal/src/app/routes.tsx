@@ -5,6 +5,8 @@ import { AccessPage } from "@/pages/access/AccessPage";
 import { NamespacesPage } from "@/pages/namespaces/NamespacesPage";
 import { RegisterPage } from "@/pages/register/RegisterPage";
 import { RegistrationsPage } from "@/pages/registrations/RegistrationsPage";
+import { ReviewPage } from "@/pages/reviews/ReviewPage";
+import { ReviewsPage } from "@/pages/reviews/ReviewsPage";
 import { AuthoritiesPage } from "@/pages/authorities/AuthoritiesPage";
 import { AuthorityLayout } from "@/pages/authority/AuthorityLayout";
 import { DescriptionTab } from "@/pages/authority/DescriptionTab";
@@ -70,6 +72,22 @@ export const routes: RouteObject[] = [
         element: (
           <RequireRole minimum="publisher" title="Namespaces">
             <NamespacesPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "reviews",
+        element: (
+          <RequireRole minimum="reviewer" title="Reviews">
+            <ReviewsPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "reviews/:draftId",
+        element: (
+          <RequireRole minimum="reviewer" title="Review a change">
+            <ReviewPage />
           </RequireRole>
         ),
       },

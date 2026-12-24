@@ -7,10 +7,11 @@ import type {
   EndpointCheck,
   McpEndpoint,
   Verification,
-  Visibility as VisibilitySetting,
+  Visibility,
   VersionEntry,
 } from "../../lib/contract-types.js";
 import type { AuthorityRow, EndpointCheckRow, VerificationRow, VersionRow } from "../../repositories/authority.repository.js";
+import { VisibilitySetting } from "../../lib/visibility-setting.js";
 
 /** Where an answer came from (CAR 13.9): the registry it was obtained from, and when. */
 export interface Provenance {
@@ -105,9 +106,8 @@ export class CadPresenter {
     });
   }
 
-  visibility(row: AuthorityRow): VisibilitySetting {
-    if (row.visibilityLevel === "groups") return { level: "groups", groups: row.visibilityGroups };
-    return { level: row.visibilityLevel === "signed_in" ? "signed-in" : "public" };
+  visibility(row: AuthorityRow): Visibility {
+    return VisibilitySetting.fromStored(row);
   }
 
   versionEntry(row: VersionRow): VersionEntry {
@@ -115,6 +115,7 @@ export class CadPresenter {
       version: String(row.version),
       publishedAt: row.publishedAt.toISOString(),
       publishedBy: row.publishedBy,
+      ...(row.publishedByName ? { publishedByName: row.publishedByName } : {}),
       changedFields: row.changedFields,
     };
   }

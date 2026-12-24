@@ -49,3 +49,9 @@ export type PathOf<Op extends keyof operations> = operations[Op]["parameters"]["
 
 export type AuthoritySearch = QueryOf<"listAuthorities"> & { limit: number; sort: "name" | "-updatedAt" };
 export type PageRequest = { limit: number; cursor?: string };
+
+/** Review and publication: one difference between two CADs, a version's differences, and the specification's registration request (13.9.5). */
+export type Change = Schemas["Change"];
+export type VersionChanges = Schemas["VersionChanges"];
+export type RegistrationRequest = Schemas["CarRegistrationRequest"];
+export type RegistrationResponse = Schemas["CarRegistrationResponse"];

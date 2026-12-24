@@ -79,6 +79,7 @@ export interface VersionRow {
   version: number;
   publishedAt: Date;
   publishedBy: string;
+  publishedByName: string | null;
   changedFields: string[];
 }
 
@@ -140,7 +141,7 @@ export class AuthorityRepository extends BaseRepository {
   async versions(authorityRef: string, limit: number, beforeVersion?: number): Promise<VersionRow[]> {
     const before = beforeVersion === undefined ? Prisma.sql`TRUE` : Prisma.sql`version < ${beforeVersion}`;
     return this.client.$queryRaw<VersionRow[]>`
-      SELECT version, published_at AS "publishedAt", published_by AS "publishedBy", changed_fields AS "changedFields"
+      SELECT version, published_at AS "publishedAt", published_by AS "publishedBy", published_by_name AS "publishedByName", changed_fields AS "changedFields"
       FROM authority_versions WHERE authority_ref = ${authorityRef}::uuid AND ${before}
       ORDER BY version DESC LIMIT ${BaseRepository.fetchSize(limit)}`;
   }
@@ -265,6 +266,16 @@ export interface NewAuthority {
   originRegistry: string;
   cad: Prisma.InputJsonValue;
   publishedBy: string;
+  publishedByName?: string;
+}
+
+/** A new version of an authority, published by someone. */
+export interface NewVersion {
+  version: number;
+  cad: Prisma.InputJsonValue;
+  publishedBy: string;
+  publishedByName?: string;
+  changedFields: string[];
 }
 
 export interface StatusChange {
@@ -278,18 +289,18 @@ export interface StatusChange {
 export class AuthorityWriter extends BaseRepository {
   /** Registers a new authority with its first version. Returns its row id. */
   async create(input: NewAuthority): Promise<string> {
-    const { cad, publishedBy, ...authority } = input;
+    const { cad, publishedBy, publishedByName, ...authority } = input;
     const created = await this.client.authority.create({
-      data: { ...authority, currentVersion: 1, versions: { create: { version: 1, cad, publishedBy, changedFields: [] } } },
+      data: { ...authority, currentVersion: 1, versions: { create: { version: 1, cad, publishedBy, publishedByName: publishedByName ?? null, changedFields: [] } } },
       select: { id: true },
     });
     return created.id;
   }
 
   /** Publishes the next version and makes it current. Earlier versions are never changed (F14). */
-  async publish(authorityRef: string, version: number, cad: Prisma.InputJsonValue, publishedBy: string, changedFields: string[]): Promise<void> {
-    await this.client.authorityVersion.create({ data: { authorityRef, version, cad, publishedBy, changedFields } });
-    await this.client.authority.update({ where: { id: authorityRef }, data: { currentVersion: version } });
+  async publish(authorityRef: string, next: NewVersion): Promise<void> {
+    await this.client.authorityVersion.create({ data: { authorityRef, ...next, publishedByName: next.publishedByName ?? null } });
+    await this.client.authority.update({ where: { id: authorityRef }, data: { currentVersion: next.version } });
   }
 
   async setStatus(authorityRef: string, status: StatusChange): Promise<void> {

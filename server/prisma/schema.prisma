@@ -137,6 +137,8 @@ model AuthorityVersion {
   cad           Json     @db.JsonB
   changedFields String[] @default([]) @map("changed_fields")
   publishedBy   String   @map("published_by")
+  /// The publisher's name when the version was published (decision 19).
+  publishedByName String? @map("published_by_name")
   publishedAt   DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
 
   authority Authority @relation(fields: [authorityRef], references: [id])
@@ -158,8 +160,12 @@ model Draft {
   visibilityGroups String[]        @default([]) @map("visibility_groups")
   checks           Json            @default("[]") @db.JsonB
   reviewNote       String?         @map("review_note")
+  /// URIs a registration request offered in support of the submission (CAR 13.9.5).
+  registrationEvidence String[]    @default([]) @map("registration_evidence")
   createdBy        String          @map("created_by")
   submittedBy      String?         @map("submitted_by")
+  /// The submitter's name when the draft was submitted (decision 19).
+  submittedByName  String?         @map("submitted_by_name")
   submittedAt      DateTime?       @map("submitted_at") @db.Timestamptz(3)
   revision         Int             @default(1)
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)

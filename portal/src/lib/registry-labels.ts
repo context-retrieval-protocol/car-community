@@ -1,6 +1,7 @@
 import type { StatusTone } from "@/components/common/status/StatusBadge";
 import type {
   DefinitionSummary,
+  Draft,
   EndpointCheck,
   McpEndpoint,
   OperationStatus,
@@ -166,6 +167,28 @@ export const DRAFT_STATE: Record<"draft" | "in_review" | "returned" | "published
   returned: { label: "Returned", tone: "attention" },
   published: { label: "Published", tone: "good" },
 };
+
+/** A draft's name as typed so far, or its identifier while it has none. */
+export function draftName(draft: Pick<Draft, "cad" | "authorityId">): string {
+  const typed = (draft.cad as { name?: unknown }).name;
+  return typeof typed === "string" && typed.trim() ? typed : (draft.authorityId ?? "Untitled draft");
+}
+
+/** What a submission changes: a new registration, or the next version of a published one ("Version 2 to version 3"). */
+export function draftChange(draft: Pick<Draft, "baseVersion">): string {
+  if (!draft.baseVersion) return "New registration";
+  return `Version ${draft.baseVersion} to version ${Number(draft.baseVersion) + 1}`;
+}
+
+/** The version a submission is published as when approved. */
+export function nextVersion(draft: Pick<Draft, "baseVersion">): number {
+  return draft.baseVersion ? Number(draft.baseVersion) + 1 : 1;
+}
+
+/** Who submitted, by the name kept with the submission (decision 19). */
+export function submitter(draft: Pick<Draft, "submittedBy" | "submittedByName">): string {
+  return draft.submittedByName ?? draft.submittedBy ?? "Unknown";
+}
 
 /** What each draft check states when it passes, as the Register board's checklist says it. */
 export function checkTitle(check: "schema" | "identifier" | "namespace" | "endpoint" | "selector" | "overlap", namespace: string): string {

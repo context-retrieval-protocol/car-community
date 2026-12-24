@@ -40,7 +40,8 @@ There are 29 operations. Roles are cumulative, from Reader up to Administrator.
 | GET | `/v1/authorities` | Find authorities: the criteria of `ca_discover` as repeated parameters (`authorityId`, `domain`, `resourceType`, `relationshipType`, `capability`, `q`, `mcpVersion`, `crpVersion`, `registration`, `verification`), plus `operation`, `definitionCategory`, `verifiedClaim`, `namespace` and `sort`. Without criteria it lists everything the caller can see. Adds `total`. | Reader |
 | GET | `/v1/authorities/{authorityId}` | One CAD, current or `?version=`. Adds the `verifications[]` records and, for the authority's publishers, reviewers and administrators, `visibility`. | Reader |
 | GET | `/v1/authorities/{authorityId}/endpoints` | Connection details, `?endpointId=` to choose. Adds `cadVersion` and the latest `checks[]`. | Reader |
-| GET | `/v1/authorities/{authorityId}/versions` | Published versions | Reader |
+| GET | `/v1/authorities/{authorityId}/versions` | Published versions, newest first, each with who published it (`publishedByName`, as at the time) and the fields it changed | Reader |
+| GET | `/v1/authorities/{authorityId}/versions/{version}/changes` | What a version changed against the one before it: `previousVersion` and `changes[]` (field by field, as below). The first version changes nothing. | Reader |
 | GET | `/v1/domains` | Domains | Reader |
 | GET | `/v1/registry` | The schema identifiers supported and each CAR operation's tool and REST operation | Reader |
 
@@ -50,17 +51,18 @@ With anonymous discovery on, these also work without sign-in for authorities vis
 
 | Method | Path | Purpose | Role |
 | --- | --- | --- | --- |
-| GET | `/v1/drafts` | My drafts. `?state=in_review` is the review queue. | Publisher |
+| GET | `/v1/drafts` | My drafts, newest change first. `?state=in_review` is the review queue, oldest submission first; `?authorityId=` gives one authority's drafts. | Publisher |
 | POST | `/v1/drafts` | Start a new authority or a change | Publisher |
 | GET | `/v1/drafts/{draftId}` | A draft with its checks and differences | Publisher |
 | PUT | `/v1/drafts/{draftId}` | Save | Publisher |
 | DELETE | `/v1/drafts/{draftId}` | Discard | Publisher |
 | POST | `/v1/drafts/{draftId}/check` | Run the checks | Publisher |
-| POST | `/v1/drafts/{draftId}/submit` | Submit. 422 if a check fails. | Publisher |
-| POST | `/v1/drafts/{draftId}/approve` | Approve and publish | Reviewer |
-| POST | `/v1/drafts/{draftId}/return` | Return with a note | Reviewer |
+| POST | `/v1/drafts/{draftId}/submit` | Submit for review, or publish at once when review is off. 422 if a check fails. | Publisher |
+| POST | `/v1/drafts/{draftId}/approve` | Approve and publish the next version; answers the CAD as published | Reviewer |
+| POST | `/v1/drafts/{draftId}/return` | Return to the publisher with a note (required) | Reviewer |
+| POST | `/v1/registrations` | The specification's registration request (CAR 13.9.5), below | Publisher |
 
-A draft belongs to the namespace of its identifier, which it needs from the start (`urn:car:<namespace>:<name>`): publishers work on drafts under their namespaces, reviewers and administrators see every draft. An identifier already published starts a change (`baseVersion`, and `changes` lists the fields that differ). There is at most one open draft per authority (409). A save sends `If-Match` with the last `ETag` (`"<revision>"`); a stale one returns 412. Saving clears the earlier checks. The identifier can change until the authority is published or the draft submitted (409 `identifier-fixed`).
+A draft belongs to the namespace of its identifier, which it needs from the start (`urn:car:<namespace>:<name>`): publishers work on drafts under their namespaces, reviewers and administrators see every draft. An identifier already published starts a change (`baseVersion`, and `changes` lists what differs: a JSON Pointer `path` with `before` and `after`, objects compared field by field and lists whole). There is at most one open draft per authority (409). A save sends `If-Match` with the last `ETag` (`"<revision>"`); a stale one returns 412. Saving clears the earlier checks. The identifier can change until the authority is published or the draft submitted (409 `identifier-fixed`).
 
 `POST /v1/drafts/{draftId}/check` runs six checks and keeps their results with the draft. Each failure names the field (`path`):
 
@@ -74,6 +76,21 @@ A draft belongs to the namespace of its identifier, which it needs from the star
 | `overlap` | No other active authority in the namespace claims one of its domains (decision 10). A deprecated holder does not count, so a replacement can be drafted. |
 
 Existing overlaps are reported in discovery answers, REST and MCP, in the specification's `warnings`: one line per pair of authorities and domain, naming only authorities the caller can see.
+
+#### Review and publication
+
+A draft is submitted once every check passes (the checks run again on submission). With review on, the default, it waits in the review queue (`in_review`) and cannot be changed; a reviewer approves it or returns it with a note (`returned`), and the publisher changes it and submits again. Nobody approves their own submission (403 `own-submission`). Approving runs the checks again, apart from the reviewer's own right to publish under the namespace, and publishes the draft as the next whole-number version: earlier versions stay as they were. A version published in between, by another route, stops the approval (409 `base-changed`). With review off a draft that passes every check is published on submission. A draft that would change neither the CAD nor its visibility cannot be submitted (409 `no-change`). Submit, approve and return each send `If-Match` with the draft's last `ETag`, so two people acting on one draft cannot both succeed (412). Each version records who published it, its submitter, under the name the identity provider gave then (decision 19).
+
+#### Registration request
+
+`POST /v1/registrations` takes the specification's registration request and answers its registration response. It is a submission like the portal's: through a draft, the six checks and review.
+
+| Request | What happens |
+| --- | --- |
+| `register` | A new authority (409 `already-registered` if the identifier is registered) |
+| `update` with `expectedVersion` | A whole new CAD for a registered authority; nothing is merged. A version other than the current one returns 412 `version-conflict`; an authority not registered 404. |
+
+The answer's status gives its `result`: 202 `pending-review`, 200 `accepted` (review off), or 422 `rejected` with a `validationErrors` entry per failed check (`code` is the check's name). `cadVersion` is the version the CAD is, or will be, published as. A rejected request leaves its draft for the publisher to fix; sending the request again works on the same draft. A change already waiting for review returns 409 `draft-in-review`. The specification's CAD carries `version`, `status`, `verification`, `createdAt` and `updatedAt`, which only the registry writes: they are ignored, and `message` says so (decision 18). `registrationEvidence` is kept with the draft for the reviewer. A new authority registered this way is visible to everyone signed in until its publisher changes that.
 
 ### Status and verification
 

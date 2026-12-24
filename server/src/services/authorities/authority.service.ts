@@ -1,9 +1,11 @@
+import { cadChanges } from "../../lib/cad-diff.js";
 import type {
   AuthorityDescription,
   AuthorityPage,
   AuthoritySearch,
   EndpointList,
   PageRequest,
+  VersionChanges,
   VersionPage,
 } from "../../lib/contract-types.js";
 import { Cursor, toPage } from "../../lib/cursor.js";
@@ -177,6 +179,21 @@ export class AuthorityService extends BaseService {
       this.authorities.versionCount(row.ref),
     ]);
     return toPage(rows, page.limit, { queryKey, keyOf: (v) => [v.version], map: (v) => this.presenter.versionEntry(v), total });
+  }
+
+  /** What a published version changed against the one before it (F14); the first version changes nothing. */
+  async versionChanges(ctx: RequestContext, authorityId: string, version: string): Promise<VersionChanges> {
+    const missing = `Version ${version} of this authority was not published.`;
+    if (!VERSION.test(version)) throw new NotFoundError(missing);
+    const current = this.visibleOrNotFound(ctx, await this.authorities.find(authorityId));
+    const number = Number(version);
+    const [row, previous] = await Promise.all([
+      number === current.currentVersion ? current : this.authorities.find(authorityId, number),
+      number > 1 ? this.authorities.find(authorityId, number - 1) : undefined,
+    ]);
+    if (!row) throw new NotFoundError(missing);
+    if (!previous) return { version, changes: [] };
+    return { version, previousVersion: String(previous.version), changes: cadChanges(previous.cad, row.cad) };
   }
 
   /** One line per pair of authorities and domain, whichever of the two the page holds. */

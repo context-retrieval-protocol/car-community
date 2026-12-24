@@ -19,6 +19,7 @@ export const registryKeys = {
   authority: (authorityId: string) => ["authority", authorityId] as const,
   endpoints: (authorityId: string) => ["authority", authorityId, "endpoints"] as const,
   versions: (authorityId: string) => ["authority", authorityId, "versions"] as const,
+  versionChanges: (authorityId: string, version: string) => ["authority", authorityId, "versions", version, "changes"] as const,
   domains: () => ["domains"] as const,
   registry: () => ["registry"] as const,
   roleAssignments: () => ["role-assignments"] as const,
@@ -53,6 +54,15 @@ export function useEndpoints(authorityId: string) {
 export function useVersions(authorityId: string) {
   const service = useRegistryService();
   return usePagedQuery<VersionEntry>(registryKeys.versions(authorityId), (cursor) => service.listVersions(authorityId, cursor));
+}
+
+export function useVersionChanges(authorityId: string, version: string | undefined) {
+  const service = useRegistryService();
+  return useQuery({
+    queryKey: registryKeys.versionChanges(authorityId, version ?? ""),
+    queryFn: () => service.getVersionChanges(authorityId, version ?? ""),
+    enabled: Boolean(version),
+  });
 }
 
 export function useDomains() {
@@ -108,6 +118,8 @@ export function useCheckNamespace() {
 
 export const draftKeys = {
   drafts: () => ["drafts"] as const,
+  queue: () => ["drafts", "queue"] as const,
+  ofAuthority: (authorityId: string) => ["drafts", "authority", authorityId] as const,
   draft: (draftId: string) => ["drafts", draftId] as const,
   registered: (namespaces: string[] | undefined) => ["registered", namespaces ?? "all"] as const,
 };
@@ -121,6 +133,22 @@ export function useRegistered(namespaces: string[] | undefined, enabled = true) 
 export function useDrafts(enabled = true) {
   const service = useRegistryService();
   return usePagedQuery<Draft>(draftKeys.drafts(), (cursor) => service.listDrafts(cursor), enabled);
+}
+
+/** The review queue: submissions waiting for a reviewer, oldest first. */
+export function useReviewQueue(enabled = true) {
+  const service = useRegistryService();
+  return usePagedQuery<Draft>(draftKeys.queue(), (cursor) => service.listDrafts(cursor, { state: "in_review" }), enabled);
+}
+
+/** The open draft of an authority (draft, in review or returned), if it has one; there is at most one. */
+export function useOpenDraft(authorityId: string | undefined) {
+  const service = useRegistryService();
+  return useQuery({
+    queryKey: draftKeys.ofAuthority(authorityId ?? ""),
+    queryFn: async () => (await service.listDrafts(undefined, { authorityId })).items.find((d) => d.state !== "published") ?? null,
+    enabled: Boolean(authorityId),
+  });
 }
 
 export function useDraft(draftId: string | undefined) {
@@ -148,5 +176,44 @@ export function useDeleteDraft() {
   return useMutation({
     mutationFn: (draftId: string) => service.deleteDraft(draftId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: draftKeys.drafts() }),
+  });
+}
+
+/** Every step in review changes drafts, the queue and, once published, the authority's own pages. */
+function useAfterReview() {
+  const queryClient = useQueryClient();
+  return (authorityId: string | undefined) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: draftKeys.drafts() }),
+      queryClient.invalidateQueries({ queryKey: ["registered"] }),
+      ...(authorityId ? [queryClient.invalidateQueries({ queryKey: registryKeys.authority(authorityId) })] : []),
+      queryClient.invalidateQueries({ queryKey: ["authorities"] }),
+    ]);
+}
+
+export function useSubmitDraft() {
+  const service = useRegistryService();
+  const after = useAfterReview();
+  return useMutation({
+    mutationFn: ({ draftId, etag }: { draftId: string; etag: string }) => service.submitDraft(draftId, etag),
+    onSuccess: (saved) => after(saved.draft.authorityId),
+  });
+}
+
+export function useApproveDraft() {
+  const service = useRegistryService();
+  const after = useAfterReview();
+  return useMutation({
+    mutationFn: ({ draftId, etag, note }: { draftId: string; etag: string; note?: string }) => service.approveDraft(draftId, etag, note),
+    onSuccess: (cad) => after(cad.authorityId),
+  });
+}
+
+export function useReturnDraft() {
+  const service = useRegistryService();
+  const after = useAfterReview();
+  return useMutation({
+    mutationFn: ({ draftId, etag, note }: { draftId: string; etag: string; note: string }) => service.returnDraft(draftId, etag, note),
+    onSuccess: (saved) => after(saved.draft.authorityId),
   });
 }

@@ -1,7 +1,7 @@
 import { BaseRouter, type RouterDependencies } from "../../lib/http/base-router.js";
 import type { DraftsController } from "./drafts.controller.js";
 
-/** /v1/drafts: preparing a new authority or a change, and checking it. Submission and review are added with step 10. */
+/** /v1/drafts: preparing a new authority or a change, checking it, submitting it, and reviewing it. */
 export class DraftsRouter extends BaseRouter {
   constructor(deps: RouterDependencies, controller: DraftsController) {
     super(deps);
@@ -10,6 +10,9 @@ export class DraftsRouter extends BaseRouter {
       .operation("getDraft", controller.get)
       .operation("saveDraft", controller.save)
       .operation("deleteDraft", controller.delete)
-      .operation("checkDraft", controller.check);
+      .operation("checkDraft", controller.check)
+      .operation("submitDraft", controller.submit)
+      .operation("approveDraft", controller.approve)
+      .operation("returnDraft", controller.return);
   }
 }

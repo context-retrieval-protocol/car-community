@@ -5,7 +5,7 @@ const contracts = Contracts.instance();
 
 describe("Contracts: operations", () => {
   it("loads every operation in the OpenAPI file", () => {
-    expect(contracts.allOperations()).toHaveLength(29);
+    expect(contracts.allOperations()).toHaveLength(31);
   });
 
   it("converts contract paths to Express paths", () => {

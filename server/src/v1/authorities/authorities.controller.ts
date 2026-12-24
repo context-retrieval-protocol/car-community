@@ -20,4 +20,6 @@ export class AuthoritiesController extends BaseController<AuthorityService> {
   );
 
   versions = this.action((ctx, input) => this.service.versions(ctx, String(input.params.authorityId), input.query as PageRequest));
+
+  versionChanges = this.action((ctx, input) => this.service.versionChanges(ctx, String(input.params.authorityId), String(input.params.version)));
 }

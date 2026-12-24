@@ -50,6 +50,8 @@ export type Draft = Schemas["Draft"];
 export type DraftInput = Schemas["DraftInput"];
 export type DraftState = Draft["state"];
 export type CheckReport = Schemas["CheckReport"];
+export type Change = Schemas["Change"];
+export type VersionChanges = Schemas["VersionChanges"];
 export type CheckResult = Schemas["CheckResult"];
 /** A draft as read or saved, with the ETag to send when it is saved next. */
 export interface DraftWithEtag {
@@ -127,6 +129,10 @@ export class RegistryService {
     );
   }
 
+  getVersionChanges(authorityId: string, version: string): Promise<VersionChanges> {
+    return unwrap(this.client.GET("/v1/authorities/{authorityId}/versions/{version}/changes", { params: { path: { authorityId, version } } }));
+  }
+
   listDomains(cursor?: string): Promise<DomainPage> {
     return unwrap(this.client.GET("/v1/domains", { params: { query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } } }));
   }
@@ -149,8 +155,12 @@ export class RegistryService {
     };
   }
 
-  listDrafts(cursor?: string): Promise<Page<Draft>> {
-    return unwrap(this.client.GET("/v1/drafts", { params: { query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } } }));
+  /**
+   * Drafts newest change first: in one state when given (in_review is the review queue, oldest submission first), of
+   * one authority when given.
+   */
+  listDrafts(cursor?: string, filter: { state?: DraftState; authorityId?: string } = {}): Promise<Page<Draft>> {
+    return unwrap(this.client.GET("/v1/drafts", { params: { query: { limit: PAGE_SIZE, ...filter, ...(cursor ? { cursor } : {}) } } }));
   }
 
   getDraft(draftId: string): Promise<DraftWithEtag> {
@@ -173,6 +183,24 @@ export class RegistryService {
 
   checkDraft(draftId: string): Promise<CheckReport> {
     return unwrap(this.client.POST("/v1/drafts/{draftId}/check", { params: { path: { draftId } } }));
+  }
+
+  submitDraft(draftId: string, etag: string): Promise<DraftWithEtag> {
+    return unwrapWithEtag(this.client.POST("/v1/drafts/{draftId}/submit", { params: { path: { draftId }, header: { "If-Match": etag } } })).then(({ data, etag: next }) => ({
+      draft: data,
+      etag: next,
+    }));
+  }
+
+  /** Approves a submission; the answer is the CAD as published. */
+  approveDraft(draftId: string, etag: string, note?: string): Promise<Cad> {
+    return unwrap(this.client.POST("/v1/drafts/{draftId}/approve", { params: { path: { draftId }, header: { "If-Match": etag } }, body: note ? { note } : {} }));
+  }
+
+  returnDraft(draftId: string, etag: string, note: string): Promise<DraftWithEtag> {
+    return unwrapWithEtag(this.client.POST("/v1/drafts/{draftId}/return", { params: { path: { draftId }, header: { "If-Match": etag } }, body: { note } })).then(
+      ({ data, etag: next }) => ({ draft: data, etag: next }),
+    );
   }
 
   listNamespaces(cursor?: string): Promise<NamespacePage> {

@@ -22,6 +22,7 @@ export const AS = "x-test-caller";
 export interface TestCaller {
   role?: Role;
   subject?: string;
+  name?: string;
   groups?: string[];
   namespaces?: string[];
 }
@@ -36,7 +37,8 @@ class HeaderAuthenticator implements Authenticator {
     const header = req.get(AS);
     if (!header) return Caller.anonymous();
     const c = JSON.parse(header) as TestCaller;
-    return Caller.signedIn({ subject: c.subject ?? `test-${c.role ?? "member"}`, groups: c.groups ?? [] }, c.role ? [c.role] : [], c.namespaces ?? []);
+    const identity = { subject: c.subject ?? `test-${c.role ?? "member"}`, groups: c.groups ?? [], ...(c.name ? { name: c.name } : {}) };
+    return Caller.signedIn(identity, c.role ? [c.role] : [], c.namespaces ?? []);
   }
 }
 
@@ -89,8 +91,8 @@ export function expectContract(res: Response, operationId: string, status: numbe
   expect(check.ok ? [] : check.issues).toEqual([]);
 }
 
-/** Empties the registry's tables (the audit log stays: it cannot be emptied) and sets anonymous discovery. */
-export async function resetRegistry(db: PrismaClient, settings: { anonymousDiscovery: boolean }): Promise<void> {
+/** Empties the registry's tables (the audit log stays: it cannot be emptied) and sets anonymous discovery and review (on unless given). */
+export async function resetRegistry(db: PrismaClient, settings: { anonymousDiscovery: boolean; reviewRequired?: boolean }): Promise<void> {
   await db.$transaction([
     db.verification.deleteMany(),
     db.endpointCheck.deleteMany(),
@@ -103,7 +105,7 @@ export async function resetRegistry(db: PrismaClient, settings: { anonymousDisco
     db.rateLimit.deleteMany(),
     db.session.deleteMany(),
     db.signInRequest.deleteMany(),
-    db.settings.update({ where: { id: 1 }, data: settings }),
+    db.settings.update({ where: { id: 1 }, data: { reviewRequired: true, ...settings } }),
   ]);
 }
 

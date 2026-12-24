@@ -65,6 +65,11 @@ export class Caller {
     return this.identity?.subject ?? "anonymous";
   }
 
+  /** The name pages show for this caller: the identity provider's name, else the email, else the subject. */
+  get displayName(): string {
+    return this.identity?.name ?? this.identity?.email ?? this.actor;
+  }
+
   get groups(): readonly string[] {
     return this.identity?.groups ?? [];
   }

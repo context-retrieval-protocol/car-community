@@ -26,6 +26,34 @@ export const CAPABILITY = {
  * specification's schema, so the rule is the specification's, written once.
  */
 export const DeclaredCad = {
+  /**
+   * The declared part of a full CAD, such as a registration request carries (decision 18): the fields and extensions
+   * only the registry writes are set aside, and named, so the registry can say it ignored them.
+   */
+  declared(value: Record<string, unknown>): { cad: Record<string, unknown>; ignored: string[] } {
+    const cad: Record<string, unknown> = { ...value };
+    const ignored: string[] = [];
+    for (const field of REGISTRY_FIELDS) {
+      if (field in cad) {
+        delete cad[field];
+        ignored.push(field);
+      }
+    }
+    const extensions = cad.extensions;
+    if (extensions && typeof extensions === "object" && !Array.isArray(extensions)) {
+      const kept: Record<string, unknown> = { ...(extensions as Record<string, unknown>) };
+      for (const key of Object.values(REGISTRY_EXTENSIONS)) {
+        if (key in kept) {
+          delete kept[key];
+          ignored.push(`extensions.${key}`);
+        }
+      }
+      if (Object.keys(kept).length) cad.extensions = kept;
+      else delete cad.extensions;
+    }
+    return { cad, ignored };
+  },
+
   check(contracts: Contracts, value: unknown): ValidationIssue[] {
     if (!value || typeof value !== "object" || Array.isArray(value)) return [{ path: "", message: "must be object" }];
     const cad = value as Record<string, unknown>;

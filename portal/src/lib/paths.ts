@@ -25,6 +25,18 @@ export const NAMESPACES_PATH = "/namespaces";
 export const REGISTRATIONS_PATH = "/registrations";
 export const REGISTER_PATH = "/registrations/new";
 
+/** A change to a published authority: its open draft if it has one, otherwise a new one from its current CAD. */
+export function changePath(authorityId: string): string {
+  return `${REGISTER_PATH}?${new URLSearchParams({ authority: authorityId })}`;
+}
+
+export const REVIEWS_PATH = "/reviews";
+
+/** A submission waiting for review, on Review a change. */
+export function reviewPath(draftId: string): string {
+  return `${REVIEWS_PATH}/${encodeURIComponent(draftId)}`;
+}
+
 /** A saved draft, opened in the Register form. */
 export function draftPath(draftId: string): string {
   return `${REGISTRATIONS_PATH}/drafts/${encodeURIComponent(draftId)}`;
