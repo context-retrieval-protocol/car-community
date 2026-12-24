@@ -1,7 +1,7 @@
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { testDb } from "../support/database.js";
-import { AS, as, expectContract, resetRegistry, seedExamples, StubTxtResolver, testApp, testContainer } from "../support/test-app.js";
+import { AS, as, auditMark, expectContract, resetRegistry, seedExamples, StubTxtResolver, testApp, testContainer } from "../support/test-app.js";
 
 const db = testDb();
 const dns = new StubTxtResolver();
@@ -63,13 +63,15 @@ describe("POST /v1/namespaces (addNamespace)", () => {
 describe("POST /v1/namespaces/{namespace}/check (checkNamespace)", () => {
   it("verifies a namespace once its record is found, looking only at the record's name", async () => {
     await proved("acme.example");
+    // The audit log keeps other tests' checks of acme.example: look only at this one's.
+    const since = await auditMark(db);
     const res = await check("acme.example");
     expectContract(res, "checkNamespace", 200);
     expect(res.body).toMatchObject({ name: "acme.example", state: "verified", lastCheckResult: "found" });
     expect(res.body.record).toBeUndefined();
     expect(Date.parse(res.body.verifiedAt)).not.toBeNaN();
     expect(dns.asked).toEqual(["_car.acme.example"]);
-    expect(await db.auditEvent.findFirst({ where: { action: "namespace.checked", subject: "acme.example" } })).toMatchObject({ detail: { result: "found", state: "verified" } });
+    expect(await db.auditEvent.findFirst({ where: { action: "namespace.checked", subject: "acme.example", at: { gte: since } } })).toMatchObject({ detail: { result: "found", state: "verified" } });
   });
 
   it("keeps the date of the first proof when checked again", async () => {
