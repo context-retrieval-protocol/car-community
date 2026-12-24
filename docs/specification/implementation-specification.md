@@ -31,12 +31,12 @@ The draft leaves 16 questions open (section 20). These are the ones version 1 ca
 
 ## Implementation decisions
 
-Decisions taken while building version 1, where the draft or the requirements left a choice. The documentation and code refer to them by number ("decision 20"), and the numbers match the project's implementation plan. Decisions about the project's own technology are in [Technology](#technology); those about its own hosting are not listed. Decisions marked **To confirm** are built as described and wait for the project owner's confirmation; a change to one changes the code and these documents together.
+Decisions taken while building version 1, where the draft or the requirements left a choice. The documentation and code refer to them by number ("decision 20"), and the numbers match the project's implementation plan. Decisions about the project's own technology are in [Technology](#technology); those about its own hosting are not listed. A change to a decision changes the code and these documents together.
 
 | # | Decision | Answer | Status |
 | --- | --- | --- | --- |
-| 7 | Review on by default | Yes: a new registry requires review before publication, as the draft assumes. Administrators can turn it off. | To confirm |
-| 8 | Anonymous discovery | Off by default; an administrator turns it on, so agents can discover without signing in. | To confirm |
+| 7 | Review on by default | Yes: a new registry requires review before publication, as the draft assumes. Administrators can turn it off. | Agreed 2026-12-24 |
+| 8 | Anonymous discovery | Off by default; an administrator turns it on, so agents can discover without signing in. | Agreed 2026-12-24 |
 | 10 | Two authorities in the same space | The space is a domain within a namespace. A draft that claims a domain another active authority in its namespace holds fails its checks; existing overlaps are flagged. | Agreed 2026-12-22 |
 | 11 | Sign-in | Plain OpenID Connect against the organization's own provider, with the four roles. SSO federation, token policies and separating public from private registries are outside the community edition. | Agreed 2026-12-22 |
 | 12 | Visibility levels (signed-in only, group-limited) | Kept: they rely only on the sign-in and its group claims. | Agreed 2026-12-22 |
@@ -46,10 +46,10 @@ Decisions taken while building version 1, where the draft or the requirements le
 | 17 | Discovery with no criteria | `ca_discover` requires one, as specified; the REST list browses without criteria. | Agreed 2026-12-23 |
 | 18 | Registry-written fields in a registration request | The registry ignores `version`, `status`, `verification` and `updatedAt` and writes its own; the response's message says so, and `cadVersion` gives the version the registry assigns. | Agreed 2026-12-24 |
 | 19 | Names on reviews and history | The person's name, as their identity provider gave it at the time, is kept with each submission and publication and never changes afterwards. | Agreed 2026-12-24 |
-| 20 | Who may suspend an authority | Administrators suspend, lift a suspension, and change a suspended authority. Publishers deprecate, reinstate, withdraw and set availability. | To confirm |
-| 21 | Which changes drop a verification | Publisher identity follows `publisher`; endpoint control follows `mcpEndpoints`; authority scope follows `scope` and `domains`; authority identity follows `name`. Registration ownership is never dropped by a new version. | To confirm |
-| 22 | Who receives alerts | The addresses the operator lists in `ALERT_EMAILS`, beside `SMTP_URL`. Every alert is also an audit event and a log warning, so it is kept without a mail server. | To confirm |
-| 23 | Which networks an administrator may open to endpoint checks | Networks inside 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 and fc00::/7 only. Loopback, link-local (cloud metadata) and reserved space are never reachable. | To confirm |
+| 20 | Who may suspend an authority | Administrators suspend, lift a suspension, and change a suspended authority. Publishers deprecate, reinstate, withdraw and set availability. | Agreed 2026-12-24 |
+| 21 | Which changes drop a verification | Publisher identity follows `publisher`; endpoint control follows `mcpEndpoints`; authority scope follows `scope` and `domains`; authority identity follows `name`. Registration ownership is never dropped by a new version. | Agreed 2026-12-24 |
+| 22 | Who receives alerts | The addresses the operator lists in `ALERT_EMAILS`, beside `SMTP_URL`. Every alert is also an audit event and a log warning, so it is kept without a mail server. | Agreed 2026-12-24 |
+| 23 | Which networks an administrator may open to endpoint checks | Networks inside 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 and fc00::/7 only. Loopback, link-local (cloud metadata) and reserved space are never reachable. | Agreed 2026-12-24 |
 
 ## Functional requirements
 
