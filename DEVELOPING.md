@@ -126,6 +126,19 @@ Scheduled and queued work is declared with `defineJob` and registered in the `Jo
 4. Wire them in `src/container.ts`.
 5. Add an HTTP test for every operation through the real router, and a contract test of its responses.
 
+## Building on the server
+
+The server is also a library: `@car-community/server` exports what a program needs to run the registry with its own parts, from `src/index.ts`. Importing it starts nothing.
+
+| Export | Does |
+|---|---|
+| `startRegistry({ config?, container? })` | Starts the service as `node dist/main.js` does and returns its container, HTTP server, port and `stop()` |
+| `startWorker({ config?, container? })` | Runs the job worker alone, as `node dist/worker.js` does |
+| `createContainer(config, options)`, `createApp(container)` | The composition root and the HTTP application, to compose them differently |
+| `loadConfig(env)` and the `Config` type | The configuration, read and checked as the service reads it |
+
+`container` takes the same options as `createContainer` (`authenticator`, `probes`, `txtResolver`, `endpointProbe`, `mailer`, `db`), so a program replaces a part without copying the code that wires it. `@car-community/server/telemetry` is the OpenTelemetry setup to load with `node --import` before anything else. `src/main.ts` and `src/worker.ts` are only these calls plus signal handling; keep it that way, so the library and the service never drift apart.
+
 ## Database
 
 - `server/prisma/schema.prisma` describes the tables; migrations are SQL files in `server/prisma/migrations`. Create one with `npx prisma migrate dev --create-only --name <name>` in `server/` (it needs `SHADOW_DATABASE_URL`), then add any rule Prisma cannot express (partial indexes, checks, grants) to the SQL.

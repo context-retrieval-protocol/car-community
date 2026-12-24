@@ -1,23 +1,18 @@
-import { config } from "./config/config.js";
-import { createContainer } from "./container.js";
 import { logger } from "./lib/logger.js";
+import { startWorker } from "./start.js";
 
-/** Runs only the job worker, for deployments that set RUN_JOBS_IN_PROCESS=false on the service. */
-async function worker(): Promise<void> {
-  const settings = config();
-  const container = createContainer(settings);
-  const runner = await container.jobs.start({ connectionString: settings.DATABASE_URL, concurrency: 4, log: logger("jobs") });
-  const stop = async () => {
-    await runner.stop();
-    await container.close();
-    process.exit(0);
-  };
-  process.once("SIGTERM", () => void stop());
-  process.once("SIGINT", () => void stop());
-  await runner.promise;
-}
-
-worker().catch((err: unknown) => {
-  logger("worker").fatal({ err }, "Worker failed");
-  process.exit(1);
-});
+/** `node dist/worker.js`: runs only the job worker, for deployments that set RUN_JOBS_IN_PROCESS=false on the service. */
+startWorker()
+  .then(async (worker) => {
+    const stop = async () => {
+      await worker.stop();
+      process.exit(0);
+    };
+    process.once("SIGTERM", () => void stop());
+    process.once("SIGINT", () => void stop());
+    await worker.done;
+  })
+  .catch((err: unknown) => {
+    logger("worker").fatal({ err }, "Worker failed");
+    process.exit(1);
+  });
