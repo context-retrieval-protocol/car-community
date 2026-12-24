@@ -31,13 +31,17 @@ curl -s -d grant_type=client_credentials -d client_id=car-agent -d client_secret
 ```bash
 npm run lint
 npm run typecheck
-npm test            # unit and integration tests; integration tests need the compose PostgreSQL and Keycloak
+npm test            # unit, integration and conformance tests; the last two need the compose PostgreSQL and Keycloak
 npm run build
 ```
 
 Integration tests rebuild the `car_test` database with the real migrations at the start of every run. Point them elsewhere with `TEST_DATABASE_URL` (the application role) and `TEST_DATABASE_MIGRATION_URL` (the owner). The sign-in tests sign in through the Compose Keycloak's own login page; `TEST_OIDC_ISSUER` points them at another copy of the `car` realm.
 
 Every new test must be seen failing with the code it covers reverted, before it counts.
+
+`server/tests/conformance` holds one test for each MUST in section 19.1 of the CAR specification, numbered as the specification numbers them; `npm run test:conformance` in `server` runs only those. They share the integration tests' database, so they run in the same sequential Vitest project. When the specification changes section 19.1, change these tests with it.
+
+`server/tests/load` holds the N1 load test. It is not part of `npm test`: run it by hand on your own machine, as [docs/operations.md](docs/operations.md#load-test) describes, after a change to discovery or lookup queries.
 
 ### Portal end-to-end tests
 

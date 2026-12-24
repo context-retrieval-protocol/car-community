@@ -10,7 +10,9 @@ export default defineConfig({
         extends: true,
         test: {
           name: "integration",
-          include: ["tests/integration/**/*.test.ts"],
+          // tests/conformance holds CAR Working Draft 19.1, one test per MUST (plan step 15);
+          // it shares the test database, so it runs in this sequential project.
+          include: ["tests/integration/**/*.test.ts", "tests/conformance/**/*.test.ts"],
           globalSetup: ["tests/support/database-setup.ts"],
           // One shared test database: files run one after another.
           fileParallelism: false,

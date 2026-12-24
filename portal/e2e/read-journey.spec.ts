@@ -72,7 +72,7 @@ test("the read journey", async ({ page, isPhone, consoleGuard }) => {
     }
     await page.getByRole("link", { name: "Legacy Integration Authority" }).first().click();
     await expect(page.getByRole("heading", { level: 2, name: /^Withdrawn on / })).toBeVisible();
-    await expect(page.getByText("No longer offered for connection")).toBeVisible();
+    await expect(page.getByRole("definition").filter({ hasText: "Removed on withdrawal" })).toBeVisible();
     await expect(page.getByText(LEGACY).first()).toBeVisible();
     await expectAccessible(page);
   });
