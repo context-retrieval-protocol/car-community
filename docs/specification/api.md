@@ -37,7 +37,7 @@ There are 29 operations. Roles are cumulative, from Reader up to Administrator.
 
 | Method | Path | Purpose | Role |
 | --- | --- | --- | --- |
-| GET | `/v1/authorities` | Find authorities: the criteria of `ca_discover` as repeated parameters (`authorityId`, `domain`, `resourceType`, `relationshipType`, `capability`, `q`, `mcpVersion`, `crpVersion`, `registration`, `verification`), plus `operation`, `definitionCategory`, `verifiedClaim` and `sort`. Without criteria it lists everything the caller can see. Adds `total`. | Reader |
+| GET | `/v1/authorities` | Find authorities: the criteria of `ca_discover` as repeated parameters (`authorityId`, `domain`, `resourceType`, `relationshipType`, `capability`, `q`, `mcpVersion`, `crpVersion`, `registration`, `verification`), plus `operation`, `definitionCategory`, `verifiedClaim`, `namespace` and `sort`. Without criteria it lists everything the caller can see. Adds `total`. | Reader |
 | GET | `/v1/authorities/{authorityId}` | One CAD, current or `?version=`. Adds the `verifications[]` records and, for the authority's publishers, reviewers and administrators, `visibility`. | Reader |
 | GET | `/v1/authorities/{authorityId}/endpoints` | Connection details, `?endpointId=` to choose. Adds `cadVersion` and the latest `checks[]`. | Reader |
 | GET | `/v1/authorities/{authorityId}/versions` | Published versions | Reader |
@@ -59,6 +59,21 @@ With anonymous discovery on, these also work without sign-in for authorities vis
 | POST | `/v1/drafts/{draftId}/submit` | Submit. 422 if a check fails. | Publisher |
 | POST | `/v1/drafts/{draftId}/approve` | Approve and publish | Reviewer |
 | POST | `/v1/drafts/{draftId}/return` | Return with a note | Reviewer |
+
+A draft belongs to the namespace of its identifier, which it needs from the start (`urn:car:<namespace>:<name>`): publishers work on drafts under their namespaces, reviewers and administrators see every draft. An identifier already published starts a change (`baseVersion`, and `changes` lists the fields that differ). There is at most one open draft per authority (409). A save sends `If-Match` with the last `ETag` (`"<revision>"`); a stale one returns 412. Saving clears the earlier checks. The identifier can change until the authority is published or the draft submitted (409 `identifier-fixed`).
+
+`POST /v1/drafts/{draftId}/check` runs six checks and keeps their results with the draft. Each failure names the field (`path`):
+
+| Check | Passes when |
+| --- | --- |
+| `schema` | The CAD matches the specification's CAD schema and its capability rules, and `scope.limitations` or `scope.exclusions` says what the authority does not cover |
+| `identifier` | It has the form `urn:car:<namespace>:<name>` and no other authority or open draft uses it |
+| `namespace` | The namespace is registered, its control proved, and the caller may publish under it |
+| `endpoint` | Every endpoint answers over HTTPS. One request each: the name is looked up once and every address must be public (no private, loopback, link-local or metadata addresses), no redirect is followed, five seconds at most. Any HTTP answer counts. |
+| `selector` | An endpoint another authority also lists has an `authoritySelector` |
+| `overlap` | No other active authority in the namespace claims one of its domains (decision 10). A deprecated holder does not count, so a replacement can be drafted. |
+
+Existing overlaps are reported in discovery answers, REST and MCP, in the specification's `warnings`: one line per pair of authorities and domain, naming only authorities the caller can see.
 
 ### Status and verification
 

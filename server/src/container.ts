@@ -37,6 +37,12 @@ import { CadPresenter } from "./services/authorities/cad-presenter.js";
 import type { ServiceDependencies } from "./services/base.service.js";
 import { DomainService } from "./services/domains/domain.service.js";
 import { NamespaceService } from "./services/namespaces/namespace.service.js";
+import { DraftChecks } from "./services/drafts/draft-checks.js";
+import { DraftService } from "./services/drafts/draft.service.js";
+import { DraftRepository } from "./repositories/draft.repository.js";
+import { type EndpointProbe, SafeEndpointProbe } from "./lib/net/endpoint-probe.js";
+import { DraftsController } from "./v1/drafts/drafts.controller.js";
+import { DraftsRouter } from "./v1/drafts/drafts.router.js";
 import { DnsTxtResolver, type TxtResolver } from "./lib/dns/txt-resolver.js";
 import { NamespacesController } from "./v1/namespaces/namespaces.controller.js";
 import { NamespacesRouter } from "./v1/namespaces/namespaces.router.js";
@@ -75,6 +81,7 @@ export interface Container {
     authorities: AuthorityService;
     domains: DomainService;
     namespaces: NamespaceService;
+    drafts: DraftService;
     settings: SettingsService;
     seed: SeedImportService;
   };
@@ -99,6 +106,8 @@ export interface ContainerOptions {
   inMemoryRateLimits?: boolean;
   /** Where namespace checks look up TXT records; the system's DNS by default. */
   txtResolver?: TxtResolver;
+  /** How draft checks reach publishers' endpoints; the safe fetcher by default. */
+  endpointProbe?: EndpointProbe;
 }
 
 export function createContainer(config: Config, options: ContainerOptions = {}): Container {
@@ -117,6 +126,19 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
     authorities: new AuthorityService(deps, authorityRepository, presenter),
     domains: new DomainService(deps, new DomainRepository(db)),
     namespaces: new NamespaceService(deps, new NamespaceRepository(db), options.txtResolver ?? new DnsTxtResolver()),
+    drafts: new DraftService(
+      deps,
+      new DraftRepository(db),
+      authorityRepository,
+      new DraftChecks({
+        contracts,
+        authorities: authorityRepository,
+        drafts: new DraftRepository(db),
+        namespaces: new NamespaceRepository(db),
+        probe: options.endpointProbe ?? new SafeEndpointProbe(),
+      }),
+      contracts,
+    ),
     settings,
     seed: new SeedImportService(deps, contracts, {
       authorities: authorityRepository,
@@ -158,6 +180,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
       new DomainsRouter(routerDeps, new DomainsController(services.domains)),
       new RoleAssignmentsRouter(routerDeps, new RoleAssignmentsController(services.access)),
       new NamespacesRouter(routerDeps, new NamespacesController(services.namespaces)),
+      new DraftsRouter(routerDeps, new DraftsController(services.drafts)),
       new RegistryRouter(routerDeps, new RegistryController(new RegistryInfoService(contracts, presenter.registryId))),
     ],
     mcp,

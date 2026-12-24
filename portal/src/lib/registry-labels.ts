@@ -159,3 +159,28 @@ export const NAMESPACE_CHECK: Record<"missing" | "mismatch" | "lookup-failed", s
   mismatch: "A TXT record is there, but its value is different. Copy the value above and replace it.",
   "lookup-failed": "The DNS lookup failed, so nothing changed. Try again in a moment.",
 };
+
+export const DRAFT_STATE: Record<"draft" | "in_review" | "returned" | "published", Labelled> = {
+  draft: { label: "Draft", tone: "neutral" },
+  in_review: { label: "In review", tone: "progress" },
+  returned: { label: "Returned", tone: "attention" },
+  published: { label: "Published", tone: "good" },
+};
+
+/** What each draft check states when it passes, as the Register board's checklist says it. */
+export function checkTitle(check: "schema" | "identifier" | "namespace" | "endpoint" | "selector" | "overlap", namespace: string): string {
+  switch (check) {
+    case "schema":
+      return "Description is complete";
+    case "identifier":
+      return "Identifier is available";
+    case "namespace":
+      return `You can publish to ${namespace || "this namespace"}`;
+    case "endpoint":
+      return "Endpoint answers";
+    case "selector":
+      return "Shared endpoints say how to select this authority";
+    case "overlap":
+      return `No other active authority holds this domain in ${namespace || "this namespace"}`;
+  }
+}

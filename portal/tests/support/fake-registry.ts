@@ -6,12 +6,16 @@ import { authorityPage, registryInfo } from "./fixtures";
 export interface Answer {
   status?: number;
   body?: unknown;
+  /** Response headers, such as an ETag. */
+  headers?: Record<string, string>;
 }
 
 export interface RecordedCall {
   method: string;
   url: URL;
   body: unknown;
+  /** Request headers, lower-cased. */
+  headers?: Record<string, string>;
 }
 
 type Handler = (url: URL, body: unknown) => Answer | undefined;
@@ -60,7 +64,8 @@ export class FakeRegistry {
     const text = request ? await request.text() : typeof init?.body === "string" ? init.body : "";
     const body = text ? (JSON.parse(text) as unknown) : undefined;
     this.requests.push(url);
-    this.calls.push({ method, url, body });
+    const headers = Object.fromEntries(new Headers(request?.headers ?? init?.headers).entries());
+    this.calls.push({ method, url, body, headers });
     for (const handler of this.handlers) {
       if (handler.method !== method || !handler.pattern.test(url.pathname)) continue;
       const answer = handler.handler(url, body);
@@ -68,7 +73,7 @@ export class FakeRegistry {
       const status = answer.status ?? 200;
       if (status === 204) return new Response(null, { status });
       const type = status >= 400 ? "application/problem+json" : "application/json";
-      return new Response(JSON.stringify(answer.body ?? {}), { status, headers: { "content-type": type } });
+      return new Response(JSON.stringify(answer.body ?? {}), { status, headers: { "content-type": type, ...answer.headers } });
     }
     return new Response(JSON.stringify({ type: "about:blank", title: "Not found", status: 404 }), { status: 404, headers: { "content-type": "application/problem+json" } });
   };

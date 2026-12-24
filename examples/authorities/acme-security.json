@@ -8,11 +8,6 @@
         "id": "urn:car:domain:security",
         "name": "Security",
         "description": "Security policies and controls"
-      },
-      {
-        "id": "urn:car:domain:architecture",
-        "name": "Architecture",
-        "description": "Architecture decisions, principles and standards"
       }
     ],
     "scope": {

@@ -1,6 +1,6 @@
-import { Globe, Landmark, Layers, type LucideIcon, Plug, Users } from "lucide-react";
+import { FileText, Globe, Landmark, Layers, type LucideIcon, Plug, Users } from "lucide-react";
 import { hasRole, type Role } from "@/lib/roles";
-import { ACCESS_PATH, CONNECT_PATH, DOMAINS_PATH, NAMESPACES_PATH } from "@/lib/paths";
+import { ACCESS_PATH, CONNECT_PATH, DOMAINS_PATH, NAMESPACES_PATH, REGISTRATIONS_PATH } from "@/lib/paths";
 
 export interface MenuItem {
   to: string;
@@ -29,7 +29,10 @@ export const MENU: MenuSection[] = [
   },
   {
     label: "Publish",
-    items: [{ to: NAMESPACES_PATH, label: "Namespaces", icon: Globe, minimumRole: "publisher" }],
+    items: [
+      { to: REGISTRATIONS_PATH, label: "Registrations", icon: FileText, minimumRole: "publisher" },
+      { to: NAMESPACES_PATH, label: "Namespaces", icon: Globe, minimumRole: "publisher" },
+    ],
   },
   {
     label: "Operate",

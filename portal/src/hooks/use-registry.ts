@@ -3,6 +3,8 @@ import {
   type AuthorityFilters,
   type AuthorityResult,
   type DomainEntry,
+  type Draft,
+  type DraftInput,
   type Namespace,
   type RoleAssignment,
   type RoleAssignmentInput,
@@ -101,5 +103,50 @@ export function useCheckNamespace() {
   return useMutation({
     mutationFn: (namespace: string) => service.checkNamespace(namespace),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: registryKeys.namespaces() }),
+  });
+}
+
+export const draftKeys = {
+  drafts: () => ["drafts"] as const,
+  draft: (draftId: string) => ["drafts", draftId] as const,
+  registered: (namespaces: string[] | undefined) => ["registered", namespaces ?? "all"] as const,
+};
+
+/** Authorities under the given namespaces, every state; all of them without namespaces. */
+export function useRegistered(namespaces: string[] | undefined, enabled = true) {
+  const service = useRegistryService();
+  return usePagedQuery<AuthorityResult>(draftKeys.registered(namespaces), (cursor) => service.listRegistered(namespaces, cursor), enabled);
+}
+
+export function useDrafts(enabled = true) {
+  const service = useRegistryService();
+  return usePagedQuery<Draft>(draftKeys.drafts(), (cursor) => service.listDrafts(cursor), enabled);
+}
+
+export function useDraft(draftId: string | undefined) {
+  const service = useRegistryService();
+  return useQuery({ queryKey: draftKeys.draft(draftId ?? ""), queryFn: () => service.getDraft(draftId ?? ""), enabled: Boolean(draftId) });
+}
+
+/** Creates the draft on the first save and saves it with its ETag after that; the checks run after every save. */
+export function useSaveDraft() {
+  const service = useRegistryService();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ draftId, etag, input }: { draftId?: string; etag?: string; input: DraftInput }) => {
+      const saved = draftId && etag ? await service.saveDraft(draftId, etag, input) : await service.createDraft(input);
+      const report = await service.checkDraft(saved.draft.id);
+      return { ...saved, report };
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: draftKeys.drafts() }),
+  });
+}
+
+export function useDeleteDraft() {
+  const service = useRegistryService();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (draftId: string) => service.deleteDraft(draftId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: draftKeys.drafts() }),
   });
 }

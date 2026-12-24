@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { type DataColumn, DataTable } from "@/components/common/data/DataTable";
+import { StatusBadge } from "@/components/common/status/StatusBadge";
 import { RegistrationBadge } from "@/components/registry/AuthorityStatusBadges";
 import { sentenceList } from "@/lib/format";
 import { authorityPath } from "@/lib/paths";
@@ -11,7 +12,27 @@ const claimsOf = (authority: Cad) => authority.verification?.verifiedClaims ?? [
 const verified = (authority: Cad) => (claimsOf(authority).length ? sentenceList(claimsOf(authority).map((claim) => CLAIM[claim as keyof typeof CLAIM] ?? claim)) : undefined);
 const domainNames = (authority: Cad) => authority.domains.map((domain) => domain.name).join(", ");
 
-const COLUMNS: DataColumn<Cad>[] = [
+/** Decision 10: an active authority that shares a domain with another in its namespace is flagged, saying with which. */
+function overlapsOf(authorityId: string, warnings: string[]): string[] {
+  return warnings.filter((w) => w.includes(`${authorityId} `));
+}
+
+function OverlapFlag({ authorityId, warnings }: { authorityId: string; warnings: string[] }) {
+  const overlaps = overlapsOf(authorityId, warnings);
+  if (!overlaps.length) return null;
+  return (
+    <div className="flex flex-col gap-1 pt-1">
+      <StatusBadge label="Shares a domain" tone="attention" />
+      {overlaps.map((w) => (
+        <span key={w} className="text-[13px] leading-[18px] text-muted-foreground">
+          {w}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const columns = (warnings: string[]): DataColumn<Cad>[] => [
   {
     id: "authority",
     header: "Authority",
@@ -24,7 +45,17 @@ const COLUMNS: DataColumn<Cad>[] = [
     ),
   },
   { id: "domain", header: "Domain", width: "20%", cell: domainNames },
-  { id: "registration", header: "Registration", width: "14%", cell: (authority) => <RegistrationBadge status={authority.status.registration} /> },
+  {
+    id: "registration",
+    header: "Registration",
+    width: "14%",
+    cell: (authority) => (
+      <>
+        <RegistrationBadge status={authority.status.registration} />
+        <OverlapFlag authorityId={authority.authorityId} warnings={warnings} />
+      </>
+    ),
+  },
   {
     id: "verified",
     header: "Verified by this registry",
@@ -34,12 +65,12 @@ const COLUMNS: DataColumn<Cad>[] = [
 ];
 
 /** Authorities as a table on wide screens and as a list on phones, from the same rows. */
-export function AuthorityResults({ results, empty }: { results: AuthorityResult[]; empty: ReactNode }) {
+export function AuthorityResults({ results, warnings = [], empty }: { results: AuthorityResult[]; warnings?: string[]; empty: ReactNode }) {
   const authorities = results.map((result) => result.cad);
   return (
     <>
       <div className="hidden md:block">
-        <DataTable label="Authorities" columns={COLUMNS} rows={authorities} rowKey={(authority) => authority.authorityId} minWidth={820} empty={empty} />
+        <DataTable label="Authorities" columns={columns(warnings)} rows={authorities} rowKey={(authority) => authority.authorityId} minWidth={820} empty={empty} />
       </div>
       <div className="md:hidden">
         {authorities.length === 0 ? (
@@ -55,6 +86,7 @@ export function AuthorityResults({ results, empty }: { results: AuthorityResult[
                     <RegistrationBadge status={authority.status.registration} />
                     <span className="text-small text-muted-foreground">{domainNames(authority)}</span>
                   </span>
+                  <OverlapFlag authorityId={authority.authorityId} warnings={warnings} />
                   <span className="text-small text-muted-foreground">{verified(authority) ? `Verified: ${verified(authority)?.toLowerCase()}` : "Nothing verified"}</span>
                 </Link>
               </li>

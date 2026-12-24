@@ -18,6 +18,11 @@ export function formatDateTime(iso: string): string {
   return `${formatDate(iso)}, ${parts(iso).time}`;
 }
 
+/** "18:42", as on the boards, in the reader's time zone. */
+export function formatTime(iso: string): string {
+  return parts(iso).time;
+}
+
 /** "1 authority", "6 authorities". */
 export function countOf(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;

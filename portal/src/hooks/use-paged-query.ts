@@ -6,6 +6,8 @@ export interface PagedResult<T> {
   total: number | undefined;
   /** Partial when any page the registry sent was partial. */
   completeness: "complete" | "partial";
+  /** Every warning the registry sent with any page, once. */
+  warnings: string[];
   hasMore: boolean;
   loadMore: () => void;
   isLoadingMore: boolean;
@@ -15,9 +17,10 @@ export interface PagedResult<T> {
 }
 
 /** Reads a cursor-paged list operation page by page: the first page on mount, the next on loadMore. */
-export function usePagedQuery<T>(queryKey: QueryKey, fetchPage: (cursor: string | undefined) => Promise<Page<T>>): PagedResult<T> {
+export function usePagedQuery<T>(queryKey: QueryKey, fetchPage: (cursor: string | undefined) => Promise<Page<T>>, enabled = true): PagedResult<T> {
   const query = useInfiniteQuery({
     queryKey,
+    enabled,
     queryFn: ({ pageParam }) => fetchPage(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor,
@@ -27,6 +30,7 @@ export function usePagedQuery<T>(queryKey: QueryKey, fetchPage: (cursor: string 
     items: pages.flatMap((page) => page.items),
     total: pages[0]?.total,
     completeness: pages.some((page) => page.completeness === "partial") ? "partial" : "complete",
+    warnings: [...new Set(pages.flatMap((page) => page.warnings ?? []))],
     hasMore: query.hasNextPage,
     loadMore: () => void query.fetchNextPage(),
     isLoadingMore: query.isFetchingNextPage,

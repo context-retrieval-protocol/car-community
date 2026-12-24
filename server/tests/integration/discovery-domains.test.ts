@@ -21,13 +21,13 @@ describe("GET /v1/domains (listDomains)", () => {
     const res = await request(app).get("/v1/domains");
     expectContract(res, "listDomains", 200);
     expect(res.body.items.map((d: { name: string }) => d.name)).toEqual(["Architecture", "Data", "Operations", "Payments", "Security"]);
-    expect(counts(res.body)).toEqual({ architecture: 2, data: 1, operations: 0, payments: 0, security: 1 });
+    expect(counts(res.body)).toEqual({ architecture: 1, data: 1, operations: 0, payments: 0, security: 1 });
     expect(res.body).toMatchObject({ completeness: "complete", total: 5 });
   });
 
   it("counts what each caller can see", async () => {
     const res = await request(app).get("/v1/domains").set(AS, as({ role: "reader", groups: ["payments-engineering"] }));
-    expect(counts(res.body)).toEqual({ architecture: 2, data: 1, operations: 0, payments: 1, security: 2 });
+    expect(counts(res.body)).toEqual({ architecture: 1, data: 1, operations: 0, payments: 1, security: 2 });
   });
 
   it("pages with a cursor", async () => {

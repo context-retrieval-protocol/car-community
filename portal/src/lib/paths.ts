@@ -22,4 +22,11 @@ export const DOMAINS_PATH = "/domains";
 export const CONNECT_PATH = "/connect";
 export const ACCESS_PATH = "/access";
 export const NAMESPACES_PATH = "/namespaces";
+export const REGISTRATIONS_PATH = "/registrations";
+export const REGISTER_PATH = "/registrations/new";
+
+/** A saved draft, opened in the Register form. */
+export function draftPath(draftId: string): string {
+  return `${REGISTRATIONS_PATH}/drafts/${encodeURIComponent(draftId)}`;
+}
 export const SIGN_IN_FAILED_PATH = "/sign-in-failed";
