@@ -12,6 +12,7 @@ export class AuthoritiesRouter extends BaseRouter {
       .operation("getVersionChanges", controller.versionChanges)
       .operation("setStatus", controller.setStatus)
       .operation("recordVerification", controller.recordVerification)
-      .operation("revokeVerification", controller.revokeVerification);
+      .operation("revokeVerification", controller.revokeVerification)
+      .operation("checkEndpoints", controller.checkEndpoints);
   }
 }

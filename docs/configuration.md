@@ -37,4 +37,12 @@ Sign-in is off until `OIDC_ISSUER` is set: every caller is then anonymous, and o
 | `SESSION_TTL_HOURS` | `8` | How long a portal session lasts before the person signs in again (1 to 168) |
 | `INITIAL_ADMINISTRATOR_GROUP` | none | A group given the administrator role at start while no group holds it, so the first administrator can sign in and assign the rest |
 
+## Alerts
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SMTP_URL` | none | The mail server alert emails go through, `smtp://user:password@host:587` or `smtps://...`. Unset: alerts are recorded and logged, not emailed. |
+| `ALERT_EMAILS` | none | Administrators' addresses, comma-separated. Required when `SMTP_URL` is set. |
+| `ALERT_FROM` | `Context Authority Registry <no-reply@localhost>` | The sender of alert emails |
+
 `.env.example` holds values for the local Docker Compose stack.

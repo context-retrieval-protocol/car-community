@@ -49,11 +49,17 @@ Running instances pick the change up within five seconds.
 
 ## Namespaces
 
-Authorities are registered under a namespace, a domain name: `urn:car:<namespace>:<name>`. An administrator adds it on the Namespaces page (or `POST /v1/namespaces`) and gets a TXT record to publish with the DNS provider: `_car.<namespace>` with the value `car-verify=<16 characters>`. **Check record** (`POST /v1/namespaces/{namespace}/check`) looks the record up through the registry's DNS resolver, so the registry needs outbound DNS. Each lookup takes at most five seconds, with one retry. A found record verifies the namespace. A verified namespace whose record is gone is marked failed; the record is shown again until it is found. A failed lookup changes nothing.
+Authorities are registered under a namespace, a domain name: `urn:car:<namespace>:<name>`. An administrator adds it on the Namespaces page (or `POST /v1/namespaces`) and gets a TXT record to publish with the DNS provider: `_car.<namespace>` with the value `car-verify=<16 characters>`. **Check record** (`POST /v1/namespaces/{namespace}/check`) looks the record up through the registry's DNS resolver, so the registry needs outbound DNS. Each lookup takes at most five seconds, with one retry. A found record verifies the namespace. A verified namespace whose record is gone is marked failed; the record is shown again until it is found. A failed lookup changes nothing. Every day at 03:00 (the database's clock) the registry checks every verified namespace again; for each one marked failed, administrators are alerted (see Alerts).
 
 ## Endpoint checks
 
 A draft's endpoint check sends one HTTPS request to each endpoint the publisher lists, so the registry needs outbound HTTPS. It refuses, without connecting, any name that resolves to a private, loopback, link-local (cloud metadata) or reserved address, follows no redirect and waits five seconds at most.
+
+The same check runs at the top of every hour for every authority that is not withdrawn, four at a time, and when a publisher presses **Check now** on the Endpoints page (`POST /v1/authorities/{authorityId}/endpoint-checks`). The newest result of each endpoint is kept and shown; it never changes an authority's status, availability or verifications. Administrators turn the hourly run off with the endpoint-checks setting. Scheduled work runs in the job worker (`RUN_JOBS_IN_PROCESS`): with more than one instance, graphile-worker runs each scheduled job once.
+
+## Alerts
+
+When a verified namespace fails its daily check, the registry records an audit event (`alert.namespace-failed`), logs a warning and, when `SMTP_URL` is set, emails the addresses in `ALERT_EMAILS` (decision 22). Without a mail server the alert is still recorded and logged. An email that cannot be sent is logged and never undoes the record.
 
 ## Sign-in and roles
 

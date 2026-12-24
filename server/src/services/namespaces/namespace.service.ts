@@ -18,11 +18,17 @@ const NAMESPACE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z
  * TXT record that proves control; checking finds the record through DNS. Reviewers and administrators see every
  * namespace; a publisher sees the ones it may publish under.
  */
+/** Who hears that a verified namespace failed its recheck. */
+export interface NamespaceAlerts {
+  namespaceFailed(ctx: RequestContext, namespace: string, result: string): Promise<void>;
+}
+
 export class NamespaceService extends BaseService {
   constructor(
     deps: ServiceDependencies,
     private readonly namespaces: NamespaceRepository,
     private readonly dns: TxtResolver,
+    private readonly alerts?: NamespaceAlerts,
   ) {
     super(deps);
   }
@@ -69,6 +75,22 @@ export class NamespaceService extends BaseService {
       const row = (await namespaces.find(name)) as NamespaceRow;
       return { result: NamespaceService.entry(row), audit: { action: "namespace.checked", subject: name, detail: { result, state } } };
     });
+  }
+
+  /**
+   * The daily recheck (F18): every verified namespace is checked again, and administrators are alerted for each one
+   * whose record is gone, which stops publishing under it. A lookup that failed changes nothing and alerts no one.
+   */
+  async recheckVerified(ctx: RequestContext): Promise<{ checked: number; failed: string[] }> {
+    const names = await this.namespaces.verifiedNames();
+    const failed: string[] = [];
+    for (const name of names) {
+      const entry = await this.check(ctx, name);
+      if (entry.state !== "failed") continue;
+      failed.push(name);
+      await this.alerts?.namespaceFailed(ctx, name, entry.lastCheckResult ?? "missing");
+    }
+    return { checked: names.length, failed };
   }
 
   private async lookup(row: NamespaceRow): Promise<NamespaceCheckResult> {

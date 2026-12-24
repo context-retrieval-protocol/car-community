@@ -4,12 +4,14 @@ import { Reply } from "../../lib/http/reply.js";
 import { AuthorityService } from "../../services/authorities/authority.service.js";
 import type { StatusService } from "../../services/authorities/status.service.js";
 import type { VerificationInput, VerificationService } from "../../services/authorities/verification.service.js";
+import type { EndpointCheckService } from "../../services/authorities/endpoint-check.service.js";
 
 export class AuthoritiesController extends BaseController<AuthorityService> {
   constructor(
     service: AuthorityService,
     private readonly status: StatusService,
     private readonly verifications: VerificationService,
+    private readonly endpointChecks: EndpointCheckService,
   ) {
     super(service);
   }
@@ -43,5 +45,10 @@ export class AuthoritiesController extends BaseController<AuthorityService> {
   revokeVerification = this.action(async (ctx, input) => {
     await this.verifications.revoke(ctx, String(input.params.authorityId), String(input.params.verificationId));
     return Reply.noContent();
+  });
+
+  checkEndpoints = this.action((ctx, input) => {
+    const endpointIds = input.query.endpointId as string[] | undefined;
+    return this.endpointChecks.checkNow(ctx, String(input.params.authorityId), endpointIds);
   });
 }

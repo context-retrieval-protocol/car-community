@@ -1,3 +1,4 @@
+import type { EndpointCheckPolicy } from "../authorities/endpoint-check.service.js";
 import type { VerifierName } from "../authorities/verification.service.js";
 import type { ReviewPolicy } from "../drafts/review.service.js";
 import type { AccessPolicy } from "../../lib/http/access-policy.js";
@@ -11,7 +12,7 @@ const SETTINGS_TTL_MS = 5_000;
  * The registry's settings. Reads are served from a copy kept for a few seconds, so every request need not read the
  * database; a change made on one instance reaches the others within that time.
  */
-export class SettingsService extends BaseService implements AccessPolicy, ReviewPolicy, VerifierName {
+export class SettingsService extends BaseService implements AccessPolicy, ReviewPolicy, VerifierName, EndpointCheckPolicy {
   private copy: { row: SettingsRow; until: number } | undefined;
 
   constructor(
@@ -27,6 +28,11 @@ export class SettingsService extends BaseService implements AccessPolicy, Review
       this.copy = { row: await this.settings.get(), until: this.now() + SETTINGS_TTL_MS };
     }
     return this.copy.row;
+  }
+
+  /** EndpointCheckPolicy: the hourly endpoint checks run while the setting is on (the default). */
+  async endpointChecksEnabled(): Promise<boolean> {
+    return (await this.current()).endpointChecks;
   }
 
   /** VerifierName: verifications are recorded under this registry's name. */

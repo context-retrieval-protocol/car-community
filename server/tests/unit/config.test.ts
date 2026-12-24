@@ -19,4 +19,14 @@ describe("loadConfig", () => {
     expect(config.CORS_ORIGINS).toEqual(["https://a.example", "https://b.example"]);
     expect(config.RUN_JOBS_IN_PROCESS).toBe(false);
   });
+
+  it("sends alert email only with a mail server and someone to send it to", () => {
+    expect(loadConfig(base).SMTP_URL).toBeUndefined();
+    expect(loadConfig(base).ALERT_EMAILS).toEqual([]);
+    const mail = loadConfig({ ...base, SMTP_URL: "smtp://mail.acme.example:587", ALERT_EMAILS: "ops@acme.example, admin@acme.example" });
+    expect(mail.ALERT_EMAILS).toEqual(["ops@acme.example", "admin@acme.example"]);
+    expect(() => loadConfig({ ...base, SMTP_URL: "smtp://mail.acme.example:587" })).toThrow(/ALERT_EMAILS: required when SMTP_URL is set/);
+    expect(() => loadConfig({ ...base, SMTP_URL: "https://mail.acme.example", ALERT_EMAILS: "ops@acme.example" })).toThrow(/SMTP_URL: must be an smtp/);
+    expect(() => loadConfig({ ...base, ALERT_EMAILS: "not-an-address" })).toThrow(/ALERT_EMAILS/);
+  });
 });

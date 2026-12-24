@@ -173,6 +173,12 @@ export class AuthorityRepository extends BaseRepository {
     return out;
   }
 
+  /** Identifiers of every authority still offered for connection (not withdrawn), for the hourly endpoint checks. */
+  async checkableIds(): Promise<string[]> {
+    const rows = await this.client.authority.findMany({ where: { registration: { not: "withdrawn" } }, select: { authorityId: true }, orderBy: { authorityId: "asc" } });
+    return rows.map((r) => r.authorityId);
+  }
+
   /**
    * Active authorities in a namespace, other than the one named, whose current CAD claims one of the domains: the
    * "same space" of decision 10.
@@ -320,6 +326,22 @@ export class AuthorityWriter extends BaseRepository {
   async changeStatus(authorityRef: string, readAt: Date, status: StatusChange): Promise<boolean> {
     const result = await this.client.authority.updateMany({ where: { id: authorityRef, updatedAt: readAt }, data: status });
     return result.count === 1;
+  }
+
+  /**
+   * Keeps the newest check of each endpoint (F22): one row per endpoint, replaced each time. With all, the endpoints
+   * the authority no longer lists lose their rows too.
+   */
+  async recordEndpointChecks(authorityRef: string, checks: { endpointId: string; reachable: boolean; detail: string }[], at: Date, all: boolean): Promise<void> {
+    for (const check of checks) {
+      const data = { result: check.reachable ? ("reachable" as const) : ("unreachable" as const), detail: check.detail, checkedAt: at };
+      await this.client.endpointCheck.upsert({
+        where: { authorityRef_endpointId: { authorityRef, endpointId: check.endpointId } },
+        create: { authorityRef, endpointId: check.endpointId, ...data },
+        update: data,
+      });
+    }
+    if (all) await this.client.endpointCheck.deleteMany({ where: { authorityRef, endpointId: { notIn: checks.map((c) => c.endpointId) } } });
   }
 
   /** Records a verified claim; one already recorded for the same claim is revoked by it. Returns the new record. */

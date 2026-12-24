@@ -52,7 +52,20 @@ const ConfigSchema = z.object({
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(8),
   /** Group given the administrator role at start when no group has it yet, so the first administrator can sign in. */
   INITIAL_ADMINISTRATOR_GROUP: z.string().min(1).optional(),
+
+  /** Where alert emails are sent from, for example smtp://user:pass@mail.example:587 or smtps://... Unset: no email. */
+  SMTP_URL: z.url().optional(),
+  /** Administrators' addresses that receive alerts, comma-separated (F18: a failed namespace recheck). */
+  ALERT_EMAILS: z
+    .string()
+    .default("")
+    .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean))
+    .pipe(z.array(z.email())),
+  /** The sender of alert emails. */
+  ALERT_FROM: z.string().min(3).default("Context Authority Registry <no-reply@localhost>"),
 }).superRefine((c, ctx) => {
+  if (c.SMTP_URL && !c.ALERT_EMAILS.length) ctx.addIssue({ code: "custom", path: ["ALERT_EMAILS"], message: "required when SMTP_URL is set" });
+  if (c.SMTP_URL && !/^smtps?:$/.test(new URL(c.SMTP_URL).protocol)) ctx.addIssue({ code: "custom", path: ["SMTP_URL"], message: "must be an smtp:// or smtps:// address" });
   if (c.OIDC_ISSUER && !c.OIDC_CLIENT_ID) ctx.addIssue({ code: "custom", path: ["OIDC_CLIENT_ID"], message: "required when OIDC_ISSUER is set" });
   if (!c.OIDC_ISSUER && (c.OIDC_CLIENT_ID || c.OIDC_CLIENT_SECRET)) {
     ctx.addIssue({ code: "custom", path: ["OIDC_ISSUER"], message: "required when an OIDC client is set" });

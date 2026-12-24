@@ -97,7 +97,7 @@ The answer's status gives its `result`: 202 `pending-review`, 200 `accepted` (re
 | Method | Path | Purpose | Role |
 | --- | --- | --- | --- |
 | PUT | `/v1/authorities/{authorityId}/status` | Registration status and availability | Publisher |
-| POST | `/v1/authorities/{authorityId}/endpoint-checks` | Check endpoints now | Publisher |
+| POST | `/v1/authorities/{authorityId}/endpoint-checks` | Check endpoints now, all or `?endpointId=`; answers them with their newest checks. The registry also checks every endpoint hourly. A check never changes status, availability or verification. | Publisher |
 | POST | `/v1/authorities/{authorityId}/verifications` | Record a verified claim | Reviewer |
 | DELETE | `/v1/authorities/{authorityId}/verifications/{verificationId}` | Revoke it | Reviewer |
 
