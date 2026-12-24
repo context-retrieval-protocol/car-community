@@ -1,0 +1,10 @@
+/**
+ * The server's public interface, for programs that build on the registry rather than run it as it is: start it with
+ * their own configuration and container options, or compose its parts. Importing this module starts nothing.
+ */
+export { createApp } from "./app.js";
+export { type Config, loadConfig } from "./config/config.js";
+export { type Container, type ContainerOptions, createContainer } from "./container.js";
+export { type RunningRegistry, type RunningWorker, type StartOptions, startRegistry, startWorker } from "./start.js";
+export { type Authenticator } from "./lib/auth/authenticator.js";
+export { Caller, type CallerIdentity, type Role } from "./lib/caller.js";
