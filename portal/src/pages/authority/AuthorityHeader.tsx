@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { PageHeader } from "@/components/common/layout/PageHeader";
 import { Breadcrumb } from "@/components/common/navigation/Breadcrumb";
@@ -6,7 +7,8 @@ import { OperationBadge, RegistrationBadge } from "@/components/registry/Authori
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/use-session";
 import { authoritiesPath, changePath } from "@/lib/paths";
-import { mayPublishUnder } from "@/lib/roles";
+import { hasRole, mayPublishUnder } from "@/lib/roles";
+import { ChangeStatusDialog } from "./ChangeStatusDialog";
 import type { Cad } from "@/services/registry.service";
 
 /** Name, identifier and status of one authority, with the way back to the directory. */
@@ -15,6 +17,10 @@ export function AuthorityHeader({ authority }: { authority: Cad }) {
   const session = useSession();
   // Publishers of its namespace change an authority through a draft; a withdrawn one is never changed again (F15).
   const editable = !withdrawn && mayPublishUnder(session.data, authority.authorityId.split(":")[2] ?? "");
+  // A suspended or pending authority is the operator's to change (decision 20).
+  const administrator = hasRole(session.data?.role, "administrator");
+  const statusChangeable = editable && (administrator || authority.status.registration === "active" || authority.status.registration === "deprecated");
+  const [changingStatus, setChangingStatus] = useState(false);
   return (
     <>
       <div className="hidden md:block">
@@ -36,12 +42,20 @@ export function AuthorityHeader({ authority }: { authority: Cad }) {
         }
         actions={
           editable ? (
-            <Button asChild variant="outline">
-              <Link to={changePath(authority.authorityId)}>Edit</Link>
-            </Button>
+            <>
+              {statusChangeable && (
+                <Button type="button" variant="outline" onClick={() => setChangingStatus(true)}>
+                  Change status
+                </Button>
+              )}
+              <Button asChild variant="outline">
+                <Link to={changePath(authority.authorityId)}>Edit</Link>
+              </Button>
+            </>
           ) : undefined
         }
       />
+      {statusChangeable && <ChangeStatusDialog authorityId={authority.authorityId} administrator={administrator} open={changingStatus} onOpenChange={setChangingStatus} />}
     </>
   );
 }

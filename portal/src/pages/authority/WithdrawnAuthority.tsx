@@ -39,7 +39,7 @@ export function WithdrawnAuthority({ description }: { description: AuthorityDesc
             { label: "Description", value: authority.description },
             { label: "Domain", value: authority.domains.map((domain) => domain.name).join(", ") },
             { label: "Publisher", value: authority.publisher?.name ?? "Not declared" },
-            { label: "Endpoints", value: "No longer offered for connection" },
+            { label: "Endpoints", value: "Removed on withdrawal" },
             { label: "Verified claims", value: claims.length ? sentenceList(claims) : "None" },
           ]}
         />

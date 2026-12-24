@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Context Authority Registry API
-  version: 1.0.0-draft.3
+  version: 1.0.0-draft.4
   description: REST interface for the portal and automation. Agents use the MCP server at /mcp. Implements the CAR
     specification; the CAD and the discovery, description and endpoint payloads use its JSON Schemas (contracts/schemas,
     version 0.10).
@@ -850,7 +850,10 @@ paths:
       tags:
       - Status and verification
       summary: Change registration status or availability
-      description: 'Minimum role: publisher.'
+      description: "Minimum role: publisher of the authority's namespace. Publishers deprecate, reinstate, withdraw and set
+        availability; suspending and lifting a suspension needs an administrator (decision 20). Withdrawal is permanent
+        and needs a reason, as does suspension. No review and no new version: the description does not change. Answers
+        the CAD with its new status."
       responses:
         '200':
           description: Success
@@ -858,6 +861,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Cad'
+          headers:
+            ETag:
+              description: The authority's new ETag.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
         '401':
           $ref: '#/components/responses/E401'
         '403':

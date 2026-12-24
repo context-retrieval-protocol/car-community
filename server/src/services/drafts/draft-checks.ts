@@ -65,7 +65,10 @@ export class DraftChecks {
     if (!this.deps.contracts.schemaValidator("AuthorityId")(draft.authorityId).ok) {
       return [fail("identifier", path, "must have the form urn:car:<namespace>:<name>")];
     }
-    if (draft.baseVersion === null && (await this.deps.authorities.find(draft.authorityId))) {
+    const registered = await this.deps.authorities.find(draft.authorityId);
+    // A withdrawn authority's identifier is never used again, not even by a change to it (F15).
+    if (registered?.registration === "withdrawn") return [fail("identifier", path, "belongs to a withdrawn authority and is not used again")];
+    if (draft.baseVersion === null && registered) {
       return [fail("identifier", path, "is already registered: change that authority instead")];
     }
     if (await this.deps.drafts.findOpen(draft.authorityId, draft.id)) {
