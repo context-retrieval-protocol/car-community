@@ -9,6 +9,7 @@ import {
   type RoleAssignment,
   type RoleAssignmentInput,
   type StatusInput,
+  type VerificationInput,
   type VersionEntry,
 } from "@/services/registry.service";
 import { useRegistryService } from "@/services/registry-context";
@@ -76,6 +77,31 @@ export function useSetStatus() {
         queryClient.invalidateQueries({ queryKey: ["authorities"] }),
         queryClient.invalidateQueries({ queryKey: ["registered"] }),
       ]),
+  });
+}
+
+/** A verification shows on the authority's pages and in discovery's verified filter. */
+function useAfterVerification() {
+  const queryClient = useQueryClient();
+  return (authorityId: string) =>
+    Promise.all([queryClient.invalidateQueries({ queryKey: registryKeys.authority(authorityId) }), queryClient.invalidateQueries({ queryKey: ["authorities"] })]);
+}
+
+export function useRecordVerification() {
+  const service = useRegistryService();
+  const after = useAfterVerification();
+  return useMutation({
+    mutationFn: ({ authorityId, input }: { authorityId: string; input: VerificationInput }) => service.recordVerification(authorityId, input),
+    onSuccess: (_verification, { authorityId }) => after(authorityId),
+  });
+}
+
+export function useRevokeVerification() {
+  const service = useRegistryService();
+  const after = useAfterVerification();
+  return useMutation({
+    mutationFn: ({ authorityId, verificationId }: { authorityId: string; verificationId: string }) => service.revokeVerification(authorityId, verificationId),
+    onSuccess: (_none, { authorityId }) => after(authorityId),
   });
 }
 

@@ -6,21 +6,63 @@ import { Section } from "@/components/common/layout/Section";
 import { NotVerified, VerifiedMark } from "@/components/common/status/VerifiedMark";
 import { formatDate } from "@/lib/format";
 import { authoritiesPath } from "@/lib/paths";
-import { useRegistryInfo } from "@/hooks/use-registry";
+import { ProblemMessage } from "@/components/common/feedback/ProblemMessage";
+import { Button } from "@/components/ui/button";
+import { useRegistryInfo, useRevokeVerification } from "@/hooks/use-registry";
+import { useSession } from "@/hooks/use-session";
+import { hasRole } from "@/lib/roles";
 import { origin, visibility } from "@/lib/registry-labels";
 import type { AuthorityDescription, Cad } from "@/services/registry.service";
 import { type ClaimRow, claimRows } from "./claims";
 import { useCurrentDescription } from "./use-authority-context";
 
+/** Revokes one verification, for reviewers (F19); the claim then shows as not verified. */
+function RevokeButton({ authorityId, row }: { authorityId: string; row: ClaimRow }) {
+  const revoke = useRevokeVerification();
+  if (!row.verification) return null;
+  const verificationId = row.verification.id;
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="mt-2"
+        disabled={revoke.isPending}
+        aria-label={`Revoke the verification of ${row.label.toLowerCase()}`}
+        onClick={() => revoke.mutate({ authorityId, verificationId })}
+      >
+        Revoke
+      </Button>
+      {revoke.error && <ProblemMessage error={revoke.error} />}
+    </>
+  );
+}
+
+function claimColumns(authorityId: string, reviewer: boolean): DataColumn<ClaimRow>[] {
+  return [
+    ...CLAIM_COLUMNS,
+    {
+      id: "verified",
+      header: "Verified by this registry",
+      width: "38%",
+      cell: (row) =>
+        row.verification ? (
+          <>
+            <VerifiedMark verifiedAt={row.verification.verifiedAt} basis={row.verification.basis} />
+            {reviewer && <RevokeButton authorityId={authorityId} row={row} />}
+          </>
+        ) : (
+          <NotVerified />
+        ),
+    },
+  ];
+}
+
+/** The claim and what its publisher declares; claimColumns adds what this registry verified. */
 const CLAIM_COLUMNS: DataColumn<ClaimRow>[] = [
   { id: "claim", header: "Claim", width: "20%", cell: (row) => row.label },
   { id: "declared", header: "Declared by the publisher", width: "42%", cell: (row) => (row.declared.code ? <span className="text-code">{row.declared.text}</span> : row.declared.text) },
-  {
-    id: "verified",
-    header: "Verified by this registry",
-    width: "38%",
-    cell: (row) => (row.verification ? <VerifiedMark verifiedAt={row.verification.verifiedAt} basis={row.verification.basis} /> : <NotVerified />),
-  },
 ];
 
 function lines(values: string[] | undefined) {
@@ -38,6 +80,7 @@ const boundary = (b: NonNullable<Cad["scope"]["boundaries"]>[number]) => `${b.di
 function Desktop({ description }: { description: AuthorityDescription }) {
   const authority = description.cad;
   const registryId = useRegistryInfo().data?.registryId;
+  const reviewer = hasRole(useSession().data?.role, "reviewer");
   return (
     <div className="hidden flex-col gap-6 md:flex">
       <Section title="About">
@@ -64,7 +107,7 @@ function Desktop({ description }: { description: AuthorityDescription }) {
         />
       </Section>
       <Section title="Claims" description="Registration records what a publisher declares. Only the right-hand column has been checked.">
-        <DataTable label="Claims" columns={CLAIM_COLUMNS} rows={claimRows(description)} rowKey={(row) => row.claim} />
+        <DataTable label="Claims" columns={claimColumns(authority.authorityId, reviewer)} rows={claimRows(description)} rowKey={(row) => row.claim} />
       </Section>
       <Section title="Registration">
         <FieldList

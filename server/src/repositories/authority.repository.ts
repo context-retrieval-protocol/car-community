@@ -1,4 +1,4 @@
-import { Prisma } from "../generated/prisma/client.js";
+import { Prisma, type VerificationClaim } from "../generated/prisma/client.js";
 import type { VisibilityScope } from "../services/visibility.js";
 import { BaseRepository } from "./base.repository.js";
 import { DEFINITION_INDEX } from "../lib/cad/declared-cad.js";
@@ -100,6 +100,10 @@ const COLUMNS = Prisma.sql`
   a.updated_at AS "updatedAt"`;
 
 /** Verifications that count now: not revoked and not expired. */
+/** Claims as the API spells them (publisher-identity) and as the Prisma client names them (publisher_identity). */
+const claimToDb = (claim: string) => claim.replaceAll("-", "_") as VerificationClaim;
+const claimFromDb = (claim: string) => claim.replaceAll("_", "-");
+
 const ACTIVE_VERIFICATION = Prisma.sql`ver.revoked_at IS NULL AND (ver.expires_at IS NULL OR ver.expires_at > now())`;
 
 /** Authorities and their versions, verifications and endpoint checks. All discovery queries live here. */
@@ -316,6 +320,32 @@ export class AuthorityWriter extends BaseRepository {
   async changeStatus(authorityRef: string, readAt: Date, status: StatusChange): Promise<boolean> {
     const result = await this.client.authority.updateMany({ where: { id: authorityRef, updatedAt: readAt }, data: status });
     return result.count === 1;
+  }
+
+  /** Records a verified claim; one already recorded for the same claim is revoked by it. Returns the new record. */
+  async recordVerification(authorityRef: string, input: { claim: string; basis: string; verifiedBy: string; expiresAt: Date | null; cadVersion: number; recordedBy: string }): Promise<VerificationRow> {
+    const { recordedBy, ...record } = input;
+    await this.client.verification.updateMany({
+      where: { authorityRef, claim: claimToDb(input.claim), revokedAt: null },
+      data: { revokedAt: new Date(), revokedBy: recordedBy },
+    });
+    const row = await this.client.verification.create({ data: { authorityRef, ...record, claim: claimToDb(record.claim) } });
+    return { ...row, claim: claimFromDb(row.claim) };
+  }
+
+  /** Revokes a verification that is still in force; false when there is none with this id on this authority. */
+  async revokeVerification(authorityRef: string, id: string, revokedBy: string): Promise<boolean> {
+    const result = await this.client.verification.updateMany({ where: { id, authorityRef, revokedAt: null }, data: { revokedAt: new Date(), revokedBy } });
+    return result.count === 1;
+  }
+
+  /** Drops the verifications of these claims (F21): a new version changed what they were about. Returns the claims dropped. */
+  async dropVerifications(authorityRef: string, claims: string[], droppedBy: string): Promise<string[]> {
+    if (!claims.length) return [];
+    const where = { authorityRef, claim: { in: claims.map(claimToDb) }, revokedAt: null };
+    const live = await this.client.verification.findMany({ where, select: { claim: true } });
+    await this.client.verification.updateMany({ where, data: { revokedAt: new Date(), revokedBy: droppedBy } });
+    return [...new Set(live.map((v) => claimFromDb(v.claim)))];
   }
 
   async setVisibility(authorityRef: string, level: "public" | "signed_in" | "groups", groups: string[]): Promise<void> {

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { cadChanges } from "../../lib/cad-diff.js";
 import type {
   AuthorityDescription,
@@ -19,6 +20,7 @@ import {
   type Overlap,
   type RegistrationStatus,
   type VerificationState,
+  type VerificationRow,
 } from "../../repositories/authority.repository.js";
 import { BaseService, type ServiceDependencies } from "../base.service.js";
 import { Visibility } from "../visibility.js";
@@ -151,7 +153,7 @@ export class AuthorityService extends BaseService {
       verifications: this.presenter.verificationRecords(rows),
     };
     if (Visibility.seesSettings(this.scope(ctx), row)) description.visibility = this.presenter.visibility(row);
-    return { description, etag: AuthorityService.etag(row) };
+    return { description, etag: AuthorityService.etag(row, rows) };
   }
 
   /** Connection details of the current version, with the latest check of each endpoint (F6, CAR 13.7). */
@@ -205,9 +207,14 @@ export class AuthorityService extends BaseService {
     return [...new Set(lines)];
   }
 
-  /** Changes whenever the version or the authority's status or visibility changes. */
-  static etag(row: Pick<AuthorityRow, "version" | "updatedAt">): string {
-    return `"${row.version}.${row.updatedAt.getTime()}"`;
+  /**
+   * Changes whenever what a read returns changes: the version, the authority's status or visibility (its last change
+   * time), or the verifications in force, which change without touching the authority. "<version>.<ms>.<digest>".
+   */
+  static etag(row: Pick<AuthorityRow, "version" | "updatedAt">, verifications: Pick<VerificationRow, "id">[]): string {
+    const ids = verifications.map((v) => v.id).sort().join(",");
+    const digest = createHash("sha256").update(ids).digest("hex").slice(0, 12);
+    return `"${row.version}.${row.updatedAt.getTime()}.${digest}"`;
   }
 }
 

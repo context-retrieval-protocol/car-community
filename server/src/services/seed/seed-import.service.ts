@@ -98,11 +98,11 @@ export class SeedImportService extends BaseService {
         existing.statusReason !== statusChange.statusReason ||
         existing.replacedBy !== statusChange.replacedBy;
       if (statusChanged) await this.repos.writer.in(tx).setStatus(outcome.ref, statusChange);
-      const { version, changedFields, visibilityChanged } = outcome;
+      const { version, changedFields, visibilityChanged, droppedClaims } = outcome;
       if (!changedFields.length && !statusChanged && !visibilityChanged) return { result: "unchanged" as const, audit: undefined };
       return {
         result: "updated" as const,
-        audit: { action: "authority.imported", subject: cad.authorityId, detail: { version, changedFields, statusChanged, visibilityChanged } },
+        audit: { action: "authority.imported", subject: cad.authorityId, detail: { version, changedFields, statusChanged, visibilityChanged, droppedVerifications: droppedClaims } },
       };
     });
   }

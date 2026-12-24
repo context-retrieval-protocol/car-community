@@ -3,11 +3,13 @@ import { BaseController } from "../../lib/http/base-controller.js";
 import { Reply } from "../../lib/http/reply.js";
 import { AuthorityService } from "../../services/authorities/authority.service.js";
 import type { StatusService } from "../../services/authorities/status.service.js";
+import type { VerificationInput, VerificationService } from "../../services/authorities/verification.service.js";
 
 export class AuthoritiesController extends BaseController<AuthorityService> {
   constructor(
     service: AuthorityService,
     private readonly status: StatusService,
+    private readonly verifications: VerificationService,
   ) {
     super(service);
   }
@@ -30,5 +32,16 @@ export class AuthoritiesController extends BaseController<AuthorityService> {
   setStatus = this.action(async (ctx, input) => {
     const { cad, etag } = await this.status.set(ctx, String(input.params.authorityId), input.headers["if-match"] as string | undefined, input.body as Status);
     return Reply.ok(cad, { ETag: etag });
+  });
+
+  recordVerification = this.action(async (ctx, input) => {
+    const authorityId = String(input.params.authorityId);
+    const verification = await this.verifications.record(ctx, authorityId, input.body as VerificationInput);
+    return Reply.created(verification, `/v1/authorities/${encodeURIComponent(authorityId)}/verifications/${verification.id}`);
+  });
+
+  revokeVerification = this.action(async (ctx, input) => {
+    await this.verifications.revoke(ctx, String(input.params.authorityId), String(input.params.verificationId));
+    return Reply.noContent();
   });
 }
