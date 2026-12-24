@@ -14,6 +14,7 @@ import {
   type AuthorityFilter,
   type AuthorityRow,
   type OperationStatus,
+  type Overlap,
   type RegistrationStatus,
   type VerificationState,
 } from "../../repositories/authority.repository.js";
@@ -40,6 +41,7 @@ export interface DiscoveryQuery {
   operation?: OperationStatus[];
   definitionCategory?: string;
   verifiedClaim?: string;
+  namespaces?: string[];
   sort: "name" | "-updatedAt";
   pageSize: number;
   cursor?: string;
@@ -70,6 +72,7 @@ export class AuthorityService extends BaseService {
       operation: search.operation,
       definitionCategory: search.definitionCategory,
       verifiedClaim: search.verifiedClaim,
+      namespaces: search.namespace,
       sort: search.sort,
       pageSize: search.limit,
       cursor: search.cursor,
@@ -97,6 +100,7 @@ export class AuthorityService extends BaseService {
       operation: unique(query.operation),
       definitionCategory: query.definitionCategory,
       verifiedClaim: query.verifiedClaim,
+      namespaces: unique(query.namespaces),
     };
     const queryKey = Cursor.queryKey({ ...stripUndefined(filter), sort });
     const after = cursor ? Cursor.decode(cursor, queryKey) : undefined;
@@ -104,11 +108,16 @@ export class AuthorityService extends BaseService {
     const [rows, total] = await Promise.all([this.authorities.search(filter, scope, sort, pageSize, after), this.authorities.count(filter, scope)]);
     const more = rows.length > pageSize;
     const kept = more ? rows.slice(0, pageSize) : rows;
-    const verifications = await this.authorities.verifications(kept.map((r) => r.ref));
+    const [verifications, overlaps] = await Promise.all([
+      this.authorities.verifications(kept.map((r) => r.ref)),
+      this.authorities.overlaps(kept.map((r) => r.authorityId), scope),
+    ]);
     const now = new Date();
     const last = kept.at(-1);
     return {
       results: kept.map((row) => this.presenter.result(row, verifications.get(row.ref) ?? [], now)),
+      // Decision 10: two active authorities in one namespace should not claim the same domain. The pair is reported once.
+      ...(overlaps.length ? { warnings: AuthorityService.overlapWarnings(overlaps) } : {}),
       page: {
         pageSize,
         hasMore: more,
@@ -168,6 +177,15 @@ export class AuthorityService extends BaseService {
       this.authorities.versionCount(row.ref),
     ]);
     return toPage(rows, page.limit, { queryKey, keyOf: (v) => [v.version], map: (v) => this.presenter.versionEntry(v), total });
+  }
+
+  /** One line per pair of authorities and domain, whichever of the two the page holds. */
+  static overlapWarnings(overlaps: Overlap[]): string[] {
+    const lines = overlaps.map((o) => {
+      const [first, second] = [o.authorityId, o.otherAuthorityId].sort();
+      return `${first} and ${second} both claim the domain ${o.domainId} in the namespace ${o.namespace}.`;
+    });
+    return [...new Set(lines)];
   }
 
   /** Changes whenever the version or the authority's status or visibility changes. */

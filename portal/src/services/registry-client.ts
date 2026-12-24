@@ -33,6 +33,13 @@ export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
   return result.data;
 }
 
+/** Its data with the ETag the registry sent, for records saved with If-Match. */
+export async function unwrapWithEtag<T>(request: Promise<FetchResult<T>>): Promise<{ data: T; etag: string }> {
+  const result = await settle(request);
+  if (result.data === undefined) throw failure(result);
+  return { data: result.data, etag: result.response.headers.get("etag") ?? "" };
+}
+
 /** The same, for operations that answer with no body (204). */
 export async function unwrapEmpty(request: Promise<FetchResult<unknown>>): Promise<void> {
   await settle(request);

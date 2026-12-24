@@ -3,6 +3,8 @@ import { AppShell } from "@/components/common/layout/AppShell";
 import { RequireRole } from "@/components/common/layout/RequireRole";
 import { AccessPage } from "@/pages/access/AccessPage";
 import { NamespacesPage } from "@/pages/namespaces/NamespacesPage";
+import { RegisterPage } from "@/pages/register/RegisterPage";
+import { RegistrationsPage } from "@/pages/registrations/RegistrationsPage";
 import { AuthoritiesPage } from "@/pages/authorities/AuthoritiesPage";
 import { AuthorityLayout } from "@/pages/authority/AuthorityLayout";
 import { DescriptionTab } from "@/pages/authority/DescriptionTab";
@@ -39,6 +41,30 @@ export const routes: RouteObject[] = [
       },
       { path: "domains", element: <DomainsPage /> },
       { path: "connect", element: <ConnectPage /> },
+      {
+        path: "registrations",
+        element: (
+          <RequireRole minimum="publisher" title="Registrations">
+            <RegistrationsPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "registrations/new",
+        element: (
+          <RequireRole minimum="publisher" title="Register an authority">
+            <RegisterPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: "registrations/drafts/:draftId",
+        element: (
+          <RequireRole minimum="publisher" title="Register an authority">
+            <RegisterPage />
+          </RequireRole>
+        ),
+      },
       {
         path: "namespaces",
         element: (

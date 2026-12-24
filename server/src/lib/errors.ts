@@ -6,7 +6,7 @@
 
 /** One failed check, in the CheckResult shape the contract uses inside Problem.errors. */
 export interface CheckResult {
-  check: "schema" | "identifier" | "namespace" | "endpoint" | "selector";
+  check: "schema" | "identifier" | "namespace" | "endpoint" | "selector" | "overlap";
   passed: boolean;
   path?: string;
   message?: string;

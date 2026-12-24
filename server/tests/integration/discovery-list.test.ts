@@ -88,6 +88,7 @@ describe("GET /v1/authorities (listAuthorities)", () => {
     ["CRP version not offered", { crpVersion: "9.9" }, []],
     ["availability", { operation: "unavailable" }, ["Data Governance Authority"]],
     ["registration state", { registration: "deprecated" }, ["Security Policy Authority"]],
+    ["namespace (REST only)", { namespace: "globex.example" }, ["Data Governance Authority"]],
     ["definition category", { definitionCategory: "capability" }, ["Enterprise Architecture Authority"]],
   ])("filters by %s (F1)", async (_name, query, expected) => {
     const res = await request(app).get("/v1/authorities").query(query);

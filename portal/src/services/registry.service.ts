@@ -1,5 +1,5 @@
 import type { components } from "@/generated/contract";
-import { type RegistryClient, unwrap, unwrapEmpty } from "./registry-client";
+import { type RegistryClient, unwrap, unwrapEmpty, unwrapWithEtag } from "./registry-client";
 
 type Schemas = components["schemas"];
 /** A Context Authority Description: the CAR specification's CAD schema. */
@@ -46,6 +46,16 @@ export function replacedBy(cad: Cad): string | undefined {
 export type RegistryInfo = Schemas["RegistryInfo"];
 export type Namespace = Schemas["Namespace"];
 export type NamespacePage = Schemas["NamespacePage"];
+export type Draft = Schemas["Draft"];
+export type DraftInput = Schemas["DraftInput"];
+export type DraftState = Draft["state"];
+export type CheckReport = Schemas["CheckReport"];
+export type CheckResult = Schemas["CheckResult"];
+/** A draft as read or saved, with the ETag to send when it is saved next. */
+export interface DraftWithEtag {
+  draft: Draft;
+  etag: string;
+}
 export type RoleAssignment = Schemas["RoleAssignment"];
 export type RoleAssignmentInput = Schemas["RoleAssignmentInput"];
 export type RoleAssignmentPage = Schemas["RoleAssignmentPage"];
@@ -56,6 +66,8 @@ export interface Page<T> {
   completeness: "complete" | "partial";
   nextCursor?: string;
   total?: number;
+  /** What the registry warns about the results, such as two authorities claiming one domain. */
+  warnings?: string[];
 }
 
 export interface AuthorityFilters {
@@ -64,6 +76,9 @@ export interface AuthorityFilters {
   /** Unset means the registry's default: active and deprecated. */
   registration?: RegistrationStatus;
 }
+
+/** Every registration state, for lists that show withdrawn and pending authorities too. */
+export const ALL_REGISTRATIONS: RegistrationStatus[] = ["pending", "active", "suspended", "deprecated", "withdrawn"];
 
 /** Items per request; the contract allows up to 100 (200 for authorities). */
 export const PAGE_SIZE = 50;
@@ -88,6 +103,7 @@ export class RegistryService {
       completeness: page.page.hasMore ? "partial" : "complete",
       ...(page.page.nextCursor ? { nextCursor: page.page.nextCursor } : {}),
       ...(page.total === undefined ? {} : { total: page.total }),
+      ...(page.warnings?.length ? { warnings: page.warnings } : {}),
     };
   }
 
@@ -113,6 +129,50 @@ export class RegistryService {
 
   listDomains(cursor?: string): Promise<DomainPage> {
     return unwrap(this.client.GET("/v1/domains", { params: { query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } } }));
+  }
+
+  /** The authorities registered under the given namespaces, in every state; all of them without namespaces. */
+  async listRegistered(namespaces: string[] | undefined, cursor?: string): Promise<Page<AuthorityResult>> {
+    const query = {
+      sort: "name" as const,
+      limit: PAGE_SIZE,
+      registration: ALL_REGISTRATIONS,
+      ...(namespaces ? { namespace: namespaces } : {}),
+      ...(cursor ? { cursor } : {}),
+    };
+    const page = await unwrap(this.client.GET("/v1/authorities", { params: { query } }));
+    return {
+      items: page.results,
+      completeness: page.page.hasMore ? "partial" : "complete",
+      ...(page.page.nextCursor ? { nextCursor: page.page.nextCursor } : {}),
+      ...(page.total === undefined ? {} : { total: page.total }),
+    };
+  }
+
+  listDrafts(cursor?: string): Promise<Page<Draft>> {
+    return unwrap(this.client.GET("/v1/drafts", { params: { query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } } }));
+  }
+
+  getDraft(draftId: string): Promise<DraftWithEtag> {
+    return unwrapWithEtag(this.client.GET("/v1/drafts/{draftId}", { params: { path: { draftId } } })).then(({ data, etag }) => ({ draft: data, etag }));
+  }
+
+  createDraft(input: DraftInput): Promise<DraftWithEtag> {
+    return unwrapWithEtag(this.client.POST("/v1/drafts", { body: input })).then(({ data, etag }) => ({ draft: data, etag }));
+  }
+
+  saveDraft(draftId: string, etag: string, input: DraftInput): Promise<DraftWithEtag> {
+    return unwrapWithEtag(
+      this.client.PUT("/v1/drafts/{draftId}", { params: { path: { draftId }, header: { "If-Match": etag } }, body: input }),
+    ).then(({ data, etag: next }) => ({ draft: data, etag: next }));
+  }
+
+  async deleteDraft(draftId: string): Promise<void> {
+    await unwrapEmpty(this.client.DELETE("/v1/drafts/{draftId}", { params: { path: { draftId } } }));
+  }
+
+  checkDraft(draftId: string): Promise<CheckReport> {
+    return unwrap(this.client.POST("/v1/drafts/{draftId}/check", { params: { path: { draftId } } }));
   }
 
   listNamespaces(cursor?: string): Promise<NamespacePage> {

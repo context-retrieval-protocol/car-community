@@ -51,6 +51,15 @@ export interface AuthorityFilter {
   operation?: OperationStatus[];
   definitionCategory?: string;
   verifiedClaim?: string;
+  namespaces?: string[];
+}
+
+/** Two active authorities in one namespace that claim the same domain (decision 10). */
+export interface Overlap {
+  authorityId: string;
+  otherAuthorityId: string;
+  domainId: string;
+  namespace: string;
 }
 
 export type AuthoritySort = "name" | "-updatedAt";
@@ -159,6 +168,47 @@ export class AuthorityRepository extends BaseRepository {
     return out;
   }
 
+  /**
+   * Active authorities in a namespace, other than the one named, whose current CAD claims one of the domains: the
+   * "same space" of decision 10.
+   */
+  async activeDomainHolders(namespace: string, domainIds: string[], except: string): Promise<{ authorityId: string; domainId: string }[]> {
+    if (!domainIds.length) return [];
+    return this.client.$queryRaw<{ authorityId: string; domainId: string }[]>`
+      SELECT a.authority_id AS "authorityId", d ->> 'id' AS "domainId"
+      FROM authorities a ${CURRENT_VERSION_JOIN} CROSS JOIN jsonb_array_elements(v.cad -> 'domains') d
+      WHERE a.namespace = ${namespace} AND a.registration = 'active' AND a.authority_id <> ${except}
+        AND d ->> 'id' = ANY(${domainIds}::text[])
+      ORDER BY 1, 2`;
+  }
+
+  /** Authorities still offered for connection (not withdrawn), other than the one named, that list one of the endpoint addresses. */
+  async endpointUsers(uris: string[], except: string): Promise<{ authorityId: string; uri: string }[]> {
+    if (!uris.length) return [];
+    return this.client.$queryRaw<{ authorityId: string; uri: string }[]>`
+      SELECT a.authority_id AS "authorityId", e ->> 'uri' AS uri
+      FROM authorities a ${CURRENT_VERSION_JOIN} CROSS JOIN jsonb_array_elements(v.cad -> 'mcpEndpoints') e
+      WHERE a.registration <> 'withdrawn' AND a.authority_id <> ${except} AND e ->> 'uri' = ANY(${uris}::text[])
+      ORDER BY 1, 2`;
+  }
+
+  /**
+   * Overlaps of the given active authorities with others the scope may see: the same domain claimed twice in one
+   * namespace. An authority the caller cannot see is never named.
+   */
+  async overlaps(authorityIds: string[], scope: VisibilityScope): Promise<Overlap[]> {
+    if (!authorityIds.length) return [];
+    return this.client.$queryRaw<Overlap[]>`
+      SELECT a.authority_id AS "authorityId", b.authority_id AS "otherAuthorityId", d ->> 'id' AS "domainId", a.namespace
+      FROM authorities a ${CURRENT_VERSION_JOIN} CROSS JOIN jsonb_array_elements(v.cad -> 'domains') d
+      JOIN authorities b ON b.namespace = a.namespace AND b.id <> a.id AND b.registration = 'active'
+      JOIN authority_versions vb ON vb.authority_ref = b.id AND vb.version = b.current_version
+      WHERE a.authority_id = ANY(${authorityIds}::text[]) AND a.registration = 'active'
+        AND vb.cad @> jsonb_build_object('domains', jsonb_build_array(jsonb_build_object('id', d ->> 'id')))
+        AND ${visibleTo(scope, "b")}
+      ORDER BY 1, 2, 3`;
+  }
+
   async endpointChecks(authorityRef: string): Promise<EndpointCheckRow[]> {
     return this.client.$queryRaw<EndpointCheckRow[]>`
       SELECT endpoint_id AS "endpointId", replace(result::text, '-', '_') AS result, checked_at AS "checkedAt", detail
@@ -188,6 +238,7 @@ export class AuthorityRepository extends BaseRepository {
     any(filter.verificationStates, (state) =>
       state === "verified" ? verified : state === "not-verified" ? Prisma.sql`NOT ${verified}` : Prisma.sql`FALSE`,
     );
+    if (filter.namespaces?.length) out.push(Prisma.sql`a.namespace = ANY(${filter.namespaces}::text[])`);
     if (filter.definitionCategory) out.push(contains({ semanticModel: { definitionCategories: [filter.definitionCategory] } }));
     if (filter.verifiedClaim) {
       out.push(Prisma.sql`EXISTS (SELECT 1 FROM verifications ver WHERE ver.authority_ref = a.id AND ver.claim::text = ${filter.verifiedClaim} AND ${ACTIVE_VERIFICATION})`);

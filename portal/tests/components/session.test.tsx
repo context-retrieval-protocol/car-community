@@ -16,9 +16,9 @@ describe("Menu by role (plan step 6)", () => {
   it.each<[Role | undefined, string[]]>([
     [undefined, DISCOVER],
     ["reader", DISCOVER],
-    ["publisher", [...DISCOVER, "Namespaces"]],
-    ["reviewer", [...DISCOVER, "Namespaces"]],
-    ["administrator", [...DISCOVER, "Namespaces", "Access"]],
+    ["publisher", [...DISCOVER, "Registrations", "Namespaces"]],
+    ["reviewer", [...DISCOVER, "Registrations", "Namespaces"]],
+    ["administrator", [...DISCOVER, "Registrations", "Namespaces", "Access"]],
   ])("as %s shows exactly %j", async (role, expected) => {
     renderRoute("/", new FakeRegistry().signedInAs(role));
     await screen.findByText(role ? "Priya Raman" : "Sign in");

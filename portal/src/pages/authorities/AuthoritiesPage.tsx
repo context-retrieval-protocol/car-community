@@ -71,7 +71,7 @@ export function AuthoritiesPage() {
         <LoadingState label="Loading authorities" />
       ) : (
         <>
-          <AuthorityResults results={authorities.items} empty={empty} />
+          <AuthorityResults results={authorities.items} warnings={authorities.warnings} empty={empty} />
           <ListFooter
             count={countOf(authorities.total ?? authorities.items.length, "authority", "authorities")}
             completeness={authorities.completeness}

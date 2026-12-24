@@ -173,6 +173,16 @@ paths:
         schema:
           type: string
         description: A claim the registry verified. REST only.
+      - name: namespace
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            format: hostname
+          uniqueItems: true
+        description: Authorities registered under these namespaces. REST only.
       - name: sort
         in: query
         required: false
@@ -1600,6 +1610,7 @@ components:
           - namespace
           - endpoint
           - selector
+          - overlap
         passed:
           type: boolean
         path:
@@ -1616,7 +1627,7 @@ components:
       properties:
         cad:
           type: object
-          description: A CadInput that may still be incomplete. Validated in full on submit.
+          description: A CAD as its publisher declares it (without the fields only the registry writes), which may still be incomplete. Its authorityId is required and fixes the namespace. Checked in full by checkDraft and on submit.
         visibility:
           $ref: '#/components/schemas/Visibility'
       additionalProperties: false
