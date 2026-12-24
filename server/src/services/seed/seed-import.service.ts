@@ -1,13 +1,15 @@
 import { DeclaredCad } from "../../lib/cad/declared-cad.js";
-import type { Cad, Status, Visibility as VisibilitySetting } from "../../lib/contract-types.js";
+import { VisibilitySetting } from "../../lib/visibility-setting.js";
+import type { Cad, Status, Visibility } from "../../lib/contract-types.js";
 import type { Contracts } from "../../lib/contracts.js";
-import { changedFields } from "../../lib/cad-diff.js";
 import { ChecksFailedError, type CheckResult } from "../../lib/errors.js";
 import type { RequestContext } from "../../lib/request-context.js";
-import type { AuthorityRepository, AuthorityWriter } from "../../repositories/authority.repository.js";
+import type { AuthorityRepository, AuthorityWriter, StatusChange } from "../../repositories/authority.repository.js";
+import { namespaceOf } from "../../repositories/draft.repository.js";
 import type { DomainRepository } from "../../repositories/domain.repository.js";
 import type { NamespaceRepository } from "../../repositories/namespace.repository.js";
 import { BaseService, type ServiceDependencies } from "../base.service.js";
+import type { Publication, PublicationInput } from "../authorities/publication.js";
 import { NamespaceChallenge } from "../namespaces/namespace-challenge.js";
 
 /** N8: the largest CAD the registry accepts. */
@@ -20,7 +22,7 @@ export type DeclaredCadInput = Omit<Cad, "version" | "status" | "verification" |
 export interface SeedAuthority {
   cad: DeclaredCadInput;
   status?: Pick<Status, "registration" | "operation" | "statusDescription" | "replacedBy">;
-  visibility?: VisibilitySetting;
+  visibility?: Visibility;
 }
 
 export interface SeedDomain {
@@ -36,8 +38,7 @@ export interface SeedRepositories {
   writer: AuthorityWriter;
   domains: DomainRepository;
   namespaces: NamespaceRepository;
-  /** This registry's name, recorded as the origin of what it imports. */
-  registryId: string;
+  publication: Publication;
 }
 
 /**
@@ -68,55 +69,40 @@ export class SeedImportService extends BaseService {
     const { cad } = entry;
     const status = { registration: "active", operation: "available", ...entry.status } as const;
     const visibility = entry.visibility ?? { level: "public" };
-    const level = visibility.level === "signed-in" ? "signed_in" : visibility.level;
-    const groups = visibility.level === "groups" ? (visibility.groups ?? []) : [];
-    const statusChange = {
+    const statusChange: StatusChange = {
       registration: status.registration,
       operation: status.operation,
       statusReason: status.statusDescription ?? null,
       replacedBy: status.replacedBy ?? null,
     };
-    const namespace = cad.authorityId.split(":")[2] ?? "";
-
-    const existing = await this.repos.authorities.find(cad.authorityId);
-    if (!existing) {
-      return this.change(ctx, async (tx) => {
-        if (!(await this.repos.namespaces.in(tx).exists(namespace))) {
-          await this.repos.namespaces.in(tx).addPending(namespace, NamespaceChallenge.for(namespace));
-        }
-        await this.repos.writer.in(tx).create({
-          authorityId: cad.authorityId,
-          namespace,
-          ...statusChange,
-          statusReason: statusChange.statusReason ?? undefined,
-          replacedBy: statusChange.replacedBy ?? undefined,
-          visibilityLevel: level,
-          visibilityGroups: groups,
-          originRegistry: this.repos.registryId,
-          cad: cad as object,
-          publishedBy: ctx.caller.actor,
-        });
-        return { result: "created" as const, audit: { action: "authority.imported", subject: cad.authorityId, detail: { version: 1 } } };
-      });
-    }
-
-    const fields = changedFields(existing.cad, cad as unknown as Record<string, unknown>);
-    const statusChanged =
-      existing.registration !== statusChange.registration ||
-      existing.operation !== statusChange.operation ||
-      existing.statusReason !== statusChange.statusReason ||
-      existing.replacedBy !== statusChange.replacedBy;
-    const visibilityChanged = existing.visibilityLevel !== level || existing.visibilityGroups.join() !== groups.join();
-    if (!fields.length && !statusChanged && !visibilityChanged) return "unchanged";
+    const namespace = namespaceOf(cad.authorityId);
 
     return this.change(ctx, async (tx) => {
-      const version = fields.length ? existing.currentVersion + 1 : existing.currentVersion;
-      if (fields.length) await this.repos.writer.in(tx).publish(existing.ref, version, cad as object, ctx.caller.actor, fields);
-      if (statusChanged) await this.repos.writer.in(tx).setStatus(existing.ref, statusChange);
-      if (visibilityChanged) await this.repos.writer.in(tx).setVisibility(existing.ref, level, groups);
+      const existing = await this.repos.authorities.in(tx).find(cad.authorityId);
+      if (!existing && !(await this.repos.namespaces.in(tx).exists(namespace))) {
+        await this.repos.namespaces.in(tx).addPending(namespace, NamespaceChallenge.for(namespace));
+      }
+      const outcome = await this.repos.publication.publish(tx, {
+        authorityId: cad.authorityId,
+        cad: cad as unknown as PublicationInput["cad"],
+        ...VisibilitySetting.toStored(visibility),
+        publishedBy: ctx.caller.actor,
+        initialStatus: statusChange,
+      });
+      if (outcome.created) {
+        return { result: "created" as const, audit: { action: "authority.imported", subject: cad.authorityId, detail: { version: 1 } } };
+      }
+      const statusChanged =
+        existing?.registration !== statusChange.registration ||
+        existing.operation !== statusChange.operation ||
+        existing.statusReason !== statusChange.statusReason ||
+        existing.replacedBy !== statusChange.replacedBy;
+      if (statusChanged) await this.repos.writer.in(tx).setStatus(outcome.ref, statusChange);
+      const { version, changedFields, visibilityChanged } = outcome;
+      if (!changedFields.length && !statusChanged && !visibilityChanged) return { result: "unchanged" as const, audit: undefined };
       return {
         result: "updated" as const,
-        audit: { action: "authority.imported", subject: cad.authorityId, detail: { version, changedFields: fields, statusChanged, visibilityChanged } },
+        audit: { action: "authority.imported", subject: cad.authorityId, detail: { version, changedFields, statusChanged, visibilityChanged } },
       };
     });
   }

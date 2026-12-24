@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Context Authority Registry API
-  version: 1.0.0-draft.2
+  version: 1.0.0-draft.3
   description: REST interface for the portal and automation. Agents use the MCP server at /mcp. Implements the CAR
     specification; the CAD and the discovery, description and endpoint payloads use its JSON Schemas (contracts/schemas,
     version 0.10).
@@ -333,6 +333,43 @@ paths:
       - {}
       - oidc:
         - car.read
+  /v1/authorities/{authorityId}/versions/{version}/changes:
+    get:
+      operationId: getVersionChanges
+      tags:
+      - Discovery
+      summary: What a version changed against the one before it
+      description: 'Minimum role: reader, or none for authorities visible to anyone when anonymous discovery is on.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionChanges'
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+      parameters:
+      - name: authorityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/AuthorityRef'
+        description: Percent-encode the URN.
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      security:
+      - {}
+      - oidc:
+        - car.read
   /v1/domains:
     get:
       operationId: listDomains
@@ -373,7 +410,8 @@ paths:
       tags:
       - Drafts
       summary: List drafts you can see; state=in_review is the review queue
-      description: 'Minimum role: publisher.'
+      description: 'Minimum role: publisher. Newest change first; the review queue (state=in_review) oldest submission first.
+        Reviewers and administrators see every draft, publishers those under their namespaces.'
       responses:
         '200':
           description: Success
@@ -398,6 +436,12 @@ paths:
           - in_review
           - returned
           - published
+      - name: authorityId
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/AuthorityRef'
+        description: 'Only the drafts of this authority: its open draft, if any, and the ones published before.'
       - name: limit
         in: query
         required: false
@@ -614,6 +658,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Draft'
+        '400':
+          $ref: '#/components/responses/E400'
         '401':
           $ref: '#/components/responses/E401'
         '403':
@@ -658,6 +704,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Cad'
+        '400':
+          $ref: '#/components/responses/E400'
         '401':
           $ref: '#/components/responses/E401'
         '403':
@@ -708,6 +756,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Draft'
+        '400':
+          $ref: '#/components/responses/E400'
         '401':
           $ref: '#/components/responses/E401'
         '403':
@@ -742,6 +792,58 @@ paths:
       security:
       - oidc:
         - car.review
+  /v1/registrations:
+    post:
+      operationId: submitRegistration
+      tags:
+      - Drafts
+      summary: Register or update an authority with the specification's registration request
+      description: "Minimum role: publisher. A submission like submitDraft, through a draft, the six checks and review (CAR
+        13.9.5). The CAD is replaced whole. version, status, verification, createdAt, updatedAt and the registry's own
+        extensions are written by the registry and ignored here; message says when. An update names the version it
+        replaces in expectedVersion (412 otherwise)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequest'
+      responses:
+        '200':
+          description: 'accepted: published, as review is off'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '202':
+          description: 'pending-review: waiting for a reviewer'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '422':
+          description: 'rejected: validationErrors lists every failed check; the draft stays for the publisher to fix'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '429':
+          $ref: '#/components/responses/E429'
+      security:
+      - oidc:
+        - car.publish
   /v1/authorities/{authorityId}/status:
     put:
       operationId: setStatus
@@ -1568,6 +1670,10 @@ components:
           format: date-time
         publishedBy:
           type: string
+          description: The publisher's subject at the identity provider.
+        publishedByName:
+          type: string
+          description: The publisher's name as the identity provider gave it when the version was published.
         changedFields:
           type: array
           items:
@@ -1627,7 +1733,9 @@ components:
       properties:
         cad:
           type: object
-          description: A CAD as its publisher declares it (without the fields only the registry writes), which may still be incomplete. Its authorityId is required and fixes the namespace. Checked in full by checkDraft and on submit.
+          description: A CAD as its publisher declares it (without the fields only the registry writes), which may still be
+            incomplete. Its authorityId is required and fixes the namespace. Checked in full by checkDraft and on
+            submit.
         visibility:
           $ref: '#/components/schemas/Visibility'
       additionalProperties: false
@@ -1668,27 +1776,30 @@ components:
         changes:
           type: array
           items:
-            type: object
-            required:
-            - path
-            properties:
-              path:
-                type: string
-              before: {}
-              after: {}
-            additionalProperties: false
+            $ref: '#/components/schemas/Change'
+          description: What the draft changes against baseVersion.
         reviewNote:
           type: string
         createdBy:
           type: string
         submittedBy:
           type: string
+          description: The submitter's subject at the identity provider.
+        submittedByName:
+          type: string
+          description: The submitter's name as the identity provider gave it when the draft was submitted.
         submittedAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
+        registrationEvidence:
+          type: array
+          items:
+            type: string
+            format: uri
+          description: Evidence a registration request offered in support of the submission.
       additionalProperties: false
     DraftPage:
       type: object
@@ -2111,3 +2222,36 @@ components:
             additionalProperties: false
           description: 'How each logical CAR operation is bound: its MCP tool and its REST operation.'
       additionalProperties: false
+    Change:
+      type: object
+      required:
+      - path
+      properties:
+        path:
+          type: string
+          description: JSON Pointer to the field in the CAD. Objects are compared field by field, lists whole.
+        before:
+          description: The value before; absent when the field was added.
+        after:
+          description: The value after; absent when the field was removed.
+      additionalProperties: false
+    VersionChanges:
+      type: object
+      required:
+      - version
+      - changes
+      properties:
+        version:
+          type: string
+        previousVersion:
+          type: string
+          description: Absent for the first version, which changes nothing.
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Change'
+      additionalProperties: false
+    RegistrationRequest:
+      $ref: ./schemas/registration-request.schema.json
+    RegistrationResponse:
+      $ref: ./schemas/registration-response.schema.json

@@ -41,6 +41,7 @@ export function AppSidebar({ title, sections }: { title: string; sections: MenuS
                       <Link to={item.to} aria-current={current ? "page" : undefined} onClick={() => setOpenMobile(false)}>
                         <item.icon aria-hidden="true" />
                         <span>{item.label}</span>
+                        {item.count && <item.count />}
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

@@ -13,9 +13,10 @@ describe("Container", () => {
     expect(container.jobs.names()).toContain("rate-limits:prune");
   });
 
-  it("mounts every discovery, role, namespace and draft operation", () => {
+  it("mounts every discovery, role, namespace, draft, review and registration operation", () => {
     expect(container.v1Routers.flatMap((r) => r.operations).sort()).toEqual([
       "addNamespace",
+      "approveDraft",
       "assignRole",
       "checkDraft",
       "checkNamespace",
@@ -25,6 +26,7 @@ describe("Container", () => {
       "getDraft",
       "getEndpoints",
       "getRegistryInfo",
+      "getVersionChanges",
       "listAuthorities",
       "listDomains",
       "listDrafts",
@@ -32,7 +34,10 @@ describe("Container", () => {
       "listRoles",
       "listVersions",
       "removeRole",
+      "returnDraft",
       "saveDraft",
+      "submitDraft",
+      "submitRegistration",
     ]);
   });
 

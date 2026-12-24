@@ -1,3 +1,4 @@
+import type { ReviewPolicy } from "../drafts/review.service.js";
 import type { AccessPolicy } from "../../lib/http/access-policy.js";
 import type { SettingsRepository, SettingsRow } from "../../repositories/settings.repository.js";
 import { BaseService, type ServiceDependencies } from "../base.service.js";
@@ -9,7 +10,7 @@ const SETTINGS_TTL_MS = 5_000;
  * The registry's settings. Reads are served from a copy kept for a few seconds, so every request need not read the
  * database; a change made on one instance reaches the others within that time.
  */
-export class SettingsService extends BaseService implements AccessPolicy {
+export class SettingsService extends BaseService implements AccessPolicy, ReviewPolicy {
   private copy: { row: SettingsRow; until: number } | undefined;
 
   constructor(
@@ -25,6 +26,11 @@ export class SettingsService extends BaseService implements AccessPolicy {
       this.copy = { row: await this.settings.get(), until: this.now() + SETTINGS_TTL_MS };
     }
     return this.copy.row;
+  }
+
+  /** ReviewPolicy: submissions wait for a reviewer while the review setting is on (the default). */
+  async reviewRequired(): Promise<boolean> {
+    return (await this.current()).reviewRequired;
   }
 
   /** AccessPolicy: anonymous callers may discover only while the anonymous-discovery setting is on. */

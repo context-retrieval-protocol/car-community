@@ -2,8 +2,10 @@ import type { Visibility } from "@/services/registry.service";
 
 /**
  * The Register form and the CAD it declares. The form holds what a publisher types; toCad turns it into a CAD in the
- * CAR specification's form (without the fields only the registry writes), and fromCad reads a saved draft back. Both
- * are pure, so the mapping is tested on its own.
+ * CAR specification's form (without the fields only the registry writes), and fromCad reads a saved draft back. The
+ * form shows only part of a CAD (one domain, one documentation link), so a CAD it was filled from is changed in place:
+ * only the fields the publisher changed are written, and everything the form does not show is kept. All are pure, so
+ * the mapping is tested on its own.
  */
 
 export const CAPABILITIES = [
@@ -87,8 +89,17 @@ const lines = (text: string) => [...new Set(text.split("\n").map((l) => l.trim()
 const items = (text: string) => [...new Set(text.split(",").map((v) => v.trim()).filter(Boolean))];
 const endpointId = (index: number) => (index === 0 ? "primary" : `endpoint-${index + 1}`);
 
-/** The CAD the form declares. Empty fields are left out, so the checks can say what is missing. */
-export function toCad(form: RegisterForm, domains: { id: string; name: string; description: string }[]): Record<string, unknown> {
+type Domains = { id: string; name: string; description: string }[];
+
+/**
+ * The CAD the form declares. Empty fields are left out, so the checks can say what is missing. Given the CAD the form
+ * was filled from (base), that CAD with the publisher's changes: see changedCad.
+ */
+export function toCad(form: RegisterForm, domains: Domains, base?: Record<string, unknown>): Record<string, unknown> {
+  return base ? changedCad(form, domains, base) : freshCad(form, domains);
+}
+
+function freshCad(form: RegisterForm, domains: Domains): Record<string, unknown> {
   const supported = new Set(form.capabilities);
   const domain = domains.find((d) => d.id === form.domainId);
   const mcp = [...new Set(form.endpoints.flatMap((e) => items(e.mcpVersions)))];
@@ -123,6 +134,107 @@ export function toCad(form: RegisterForm, domains: { id: string; name: string; d
   };
   if (form.publisher.trim()) cad.publisher = { publisherId: `urn:car:publisher:${form.namespace}`, name: form.publisher.trim() };
   if (form.documentation.trim()) cad.documentation = [{ uri: form.documentation.trim() }];
+  return cad;
+}
+
+/** Fields only the registry writes: a published CAD carries them, a declared one never does. */
+const REGISTRY_FIELDS = ["version", "status", "verification", "createdAt", "updatedAt"];
+const REGISTRY_EXTENSIONS = ["car:replacedBy", "car:plannedWithdrawal"];
+
+function declaredPart(cad: Loose): Loose {
+  const out: Loose = structuredClone(cad);
+  for (const field of REGISTRY_FIELDS) delete out[field];
+  const extensions = out.extensions as Loose | undefined;
+  if (extensions && typeof extensions === "object") {
+    for (const key of REGISTRY_EXTENSIONS) delete extensions[key];
+    if (!Object.keys(extensions).length) delete out.extensions;
+  }
+  return out;
+}
+
+/** Sets a field, or removes it when the form leaves it empty. */
+function put(target: Loose, key: string, value: unknown): void {
+  if (value === undefined) delete target[key];
+  else target[key] = value;
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The base CAD with only what the publisher changed on the form. A field the form shows in part keeps the rest: a new
+ * first domain keeps the others, an endpoint keeps its identifier and the details the form has no field for, a
+ * capability keeps its versions and definition link.
+ */
+function changedCad(form: RegisterForm, domains: Domains, baseCad: Loose): Record<string, unknown> {
+  const base = declaredPart(baseCad);
+  const before = fromCad(base, { level: "public" });
+  const fresh = freshCad(form, domains);
+  const cad: Loose = structuredClone(base);
+  const changed = (field: keyof RegisterForm) => !same(form[field], before[field]);
+
+  if (changed("name")) put(cad, "name", fresh.name);
+  if (changed("description")) put(cad, "description", fresh.description);
+  if (changed("publisher")) put(cad, "publisher", fresh.publisher === undefined ? undefined : { ...((base.publisher as Loose | undefined) ?? {}), ...(fresh.publisher as Loose) });
+  if (changed("documentation")) {
+    const rest = array(base.documentation).slice(1);
+    const first = array(fresh.documentation)[0];
+    put(cad, "documentation", first || rest.length ? [...(first ? [{ ...(array(base.documentation)[0] ?? {}), ...first }] : []), ...rest] : undefined);
+  }
+  if (changed("domainId")) {
+    const chosen = array(fresh.domains)[0];
+    const rest = array(base.domains).slice(1).filter((d) => d.id !== chosen?.id);
+    cad.domains = [...(chosen ? [chosen] : []), ...rest];
+  }
+
+  const scope: Loose = { ...((base.scope as Loose | undefined) ?? {}) };
+  const freshScope = fresh.scope as Loose;
+  if (changed("covers")) put(scope, "description", freshScope.description);
+  if (changed("notCovered")) put(scope, "limitations", freshScope.limitations);
+  if (changed("boundaries")) put(scope, "boundaries", freshScope.boundaries);
+  if (changed("resourceTypes")) put(scope, "resourceTypeIds", freshScope.resourceTypeIds);
+  cad.scope = scope;
+
+  const model: Loose = { ...((base.semanticModel as Loose | undefined) ?? {}) };
+  const freshModel = fresh.semanticModel as Loose;
+  if (changed("entryRef")) model.discovery = { ...((model.discovery as Loose | undefined) ?? {}), uri: (freshModel.discovery as Loose).uri };
+  if (changed("definitions")) model.definitionCategories = freshModel.definitionCategories;
+
+  if (changed("endpoints")) {
+    const baseEndpoints = array(base.mcpEndpoints);
+    const freshEndpoints = array(fresh.mcpEndpoints);
+    cad.mcpEndpoints = form.endpoints.map((e, i) => {
+      const was = baseEndpoints[i];
+      const shown = before.endpoints[i];
+      const next = freshEndpoints[i] as Loose;
+      if (!was || !shown) return next;
+      const out: Loose = { ...was };
+      if (e.uri !== shown.uri) out.uri = next.uri;
+      if (e.mcpVersions !== shown.mcpVersions || e.crpVersions !== shown.crpVersions) out.protocolVersions = next.protocolVersions;
+      if (e.signIn !== shown.signIn) out.authentication = next.authentication;
+      if (e.shared !== shown.shared || e.selector !== shown.selector) put(out, "authoritySelector", next.authoritySelector);
+      return out;
+    });
+    const versionsChanged = form.endpoints.some((e, i) => e.mcpVersions !== before.endpoints[i]?.mcpVersions || e.crpVersions !== before.endpoints[i]?.crpVersions);
+    if (versionsChanged || form.endpoints.length !== before.endpoints.length) cad.protocolSupport = fresh.protocolSupport;
+    if (form.endpoints.length !== before.endpoints.length) {
+      model.discovery = { ...((model.discovery as Loose | undefined) ?? {}), endpointIds: array(cad.mcpEndpoints).map((e) => e.endpointId) };
+    }
+  }
+  cad.semanticModel = model;
+
+  if (changed("capabilities")) {
+    const supported = new Set(form.capabilities);
+    const declared = new Map(array(base.capabilities).map((c) => [text(c.capabilityId), c]));
+    cad.capabilities = CAPABILITIES.map((c) => ({ ...(declared.get(c.id) ?? { capabilityId: c.id }), supported: supported.has(c.id) }));
+    // An endpoint names only capabilities the CAD supports (CAR section 24).
+    cad.mcpEndpoints = array(cad.mcpEndpoints).map((e) => {
+      if (!Array.isArray(e.capabilityIds)) return e;
+      const kept = strings(e.capabilityIds).filter((id) => supported.has(id));
+      const out: Loose = { ...e };
+      put(out, "capabilityIds", kept.length ? kept : undefined);
+      return out;
+    });
+  }
   return cad;
 }
 

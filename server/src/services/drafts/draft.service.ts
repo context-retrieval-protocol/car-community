@@ -1,22 +1,22 @@
-import { changedFields } from "../../lib/cad-diff.js";
-import type { PageRequest, Visibility as VisibilitySetting } from "../../lib/contract-types.js";
+import type { PageRequest, Visibility } from "../../lib/contract-types.js";
+import { VisibilitySetting } from "../../lib/visibility-setting.js";
 import type { components } from "../../generated/contract.js";
 import type { Contracts } from "../../lib/contracts.js";
 import { Cursor, toPage } from "../../lib/cursor.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, PreconditionFailedError } from "../../lib/errors.js";
+import { BadRequestError, ConflictError, ForbiddenError, PreconditionFailedError } from "../../lib/errors.js";
 import type { RequestContext } from "../../lib/request-context.js";
 import type { AuthorityRepository } from "../../repositories/authority.repository.js";
-import { type DraftRepository, type DraftRow, type DraftState, namespaceOf, type VisibilityLevel } from "../../repositories/draft.repository.js";
+import { DraftRepository, type DraftRow, type DraftState, namespaceOf, type VisibilityLevel } from "../../repositories/draft.repository.js";
 import { MAX_CAD_BYTES } from "../seed/seed-import.service.js";
 import { BaseService, type ServiceDependencies } from "../base.service.js";
+import { DraftAccess, EDITABLE } from "./draft-access.js";
 import type { DraftChecks } from "./draft-checks.js";
+import type { Draft, DraftPresenter } from "./draft-presenter.js";
 
-export type Draft = components["schemas"]["Draft"];
+export type { Draft } from "./draft-presenter.js";
 export type DraftInput = components["schemas"]["DraftInput"];
 export type DraftPage = components["schemas"]["DraftPage"];
 export type CheckReport = components["schemas"]["CheckReport"];
-
-const EDITABLE: DraftState[] = ["draft", "returned"];
 
 /**
  * Drafts (F9 to F12): a new authority or a change to one, prepared before submission. A draft belongs to the namespace
@@ -30,27 +30,29 @@ export class DraftService extends BaseService {
     private readonly authorities: AuthorityRepository,
     private readonly checks: DraftChecks,
     private readonly contracts: Contracts,
+    private readonly presenter: DraftPresenter,
   ) {
     super(deps);
   }
 
-  async list(ctx: RequestContext, query: PageRequest & { state?: DraftState }): Promise<DraftPage> {
+  async list(ctx: RequestContext, query: PageRequest & { state?: DraftState; authorityId?: string }): Promise<DraftPage> {
     const namespaces = ctx.caller.hasRole("reviewer") ? undefined : ctx.caller.publisherNamespaces;
     const states = query.state ? [query.state] : [];
-    const queryKey = Cursor.queryKey({ drafts: namespaces ?? "all", states });
+    const filter = { namespaces, states, ...(query.authorityId ? { authorityId: query.authorityId } : {}) };
+    const queryKey = Cursor.queryKey({ drafts: namespaces ?? "all", states, authorityId: query.authorityId ?? null });
     const after = query.cursor ? Cursor.decode(query.cursor, queryKey) : undefined;
     const [rows, total] = await Promise.all([
-      this.drafts.list(namespaces, states, query.limit, after ? { updatedAt: String(after[0]), id: String(after[1]) } : undefined),
-      this.drafts.count(namespaces, states),
+      this.drafts.list(filter, query.limit, after ? { at: String(after[0]), id: String(after[1]) } : undefined),
+      this.drafts.count(filter),
     ]);
-    const entries = await Promise.all(rows.map((row) => this.entry(row)));
+    const entries = await Promise.all(rows.map((row) => this.presenter.entry(row)));
     const byId = new Map(entries.map((e) => [e.id, e]));
-    return toPage(rows, query.limit, { queryKey, keyOf: (r) => [r.updatedAt.toISOString(), r.id], map: (r) => byId.get(r.id) as Draft, total });
+    return toPage(rows, query.limit, { queryKey, keyOf: (r) => [DraftRepository.sortTime(r, states).toISOString(), r.id], map: (r) => byId.get(r.id) as Draft, total });
   }
 
   /** Starts a draft: a new authority, or a change to a published one when the identifier is already registered. */
-  async create(ctx: RequestContext, input: DraftInput): Promise<{ draft: Draft; etag: string }> {
-    const content = this.content(ctx, input);
+  async create(ctx: RequestContext, input: DraftInput, evidence?: string[]): Promise<{ draft: Draft; etag: string }> {
+    const content = { ...this.content(ctx, input), ...(evidence ? { registrationEvidence: evidence } : {}) };
     const current = await this.authorities.find(content.authorityId);
     const row = await this.change(ctx, async (tx) => {
       const drafts = this.drafts.in(tx);
@@ -58,24 +60,24 @@ export class DraftService extends BaseService {
       const created = await drafts.create({ ...content, baseVersion: current?.currentVersion ?? null, createdBy: ctx.caller.actor });
       return { result: created, audit: { action: "draft.created", subject: content.authorityId, detail: { draftId: created.id } } };
     });
-    return { draft: await this.entry(row), etag: DraftService.etag(row) };
+    return { draft: await this.presenter.entry(row), etag: DraftAccess.etag(row) };
   }
 
   async get(ctx: RequestContext, id: string): Promise<{ draft: Draft; etag: string }> {
-    const row = this.mine(ctx, await this.drafts.find(id));
-    return { draft: await this.entry(row), etag: DraftService.etag(row) };
+    const row = DraftAccess.visible(ctx, await this.drafts.find(id));
+    return { draft: await this.presenter.entry(row), etag: DraftAccess.etag(row) };
   }
 
   /** Saves the whole draft, if nobody saved since the ETag the caller read (412 otherwise). Earlier checks are cleared. */
-  async save(ctx: RequestContext, id: string, ifMatch: string | undefined, input: DraftInput): Promise<{ draft: Draft; etag: string }> {
-    const row = this.mine(ctx, await this.drafts.find(id));
+  async save(ctx: RequestContext, id: string, ifMatch: string | undefined, input: DraftInput, evidence?: string[]): Promise<{ draft: Draft; etag: string }> {
+    const row = DraftAccess.visible(ctx, await this.drafts.find(id));
     if (!EDITABLE.includes(row.state)) throw new ConflictError("A draft in review or published cannot be changed.", "draft-not-editable");
-    const content = this.content(ctx, input);
+    const content = { ...this.content(ctx, input), ...(evidence ? { registrationEvidence: evidence } : {}) };
     if (content.authorityId !== row.authorityId && (row.baseVersion !== null || row.submittedAt)) {
       throw new ConflictError("The identifier is fixed once the authority is published or the draft was submitted.", "identifier-fixed");
     }
     // The save itself only applies at this revision, so a stale ETag, or a save racing this one, gets 412.
-    const revision = DraftService.revisionOf(ifMatch);
+    const revision = DraftAccess.revisionOf(ifMatch);
     const saved = await this.change(ctx, async (tx) => {
       const drafts = this.drafts.in(tx);
       if (content.authorityId !== row.authorityId && (await drafts.findOpen(content.authorityId, id))) {
@@ -84,11 +86,11 @@ export class DraftService extends BaseService {
       if (!(await drafts.save(id, revision, content))) throw new PreconditionFailedError();
       return { result: (await drafts.find(id)) as DraftRow, audit: { action: "draft.saved", subject: content.authorityId, detail: { draftId: id } } };
     });
-    return { draft: await this.entry(saved), etag: DraftService.etag(saved) };
+    return { draft: await this.presenter.entry(saved), etag: DraftAccess.etag(saved) };
   }
 
   async delete(ctx: RequestContext, id: string): Promise<void> {
-    const row = this.mine(ctx, await this.drafts.find(id));
+    const row = DraftAccess.visible(ctx, await this.drafts.find(id));
     if (!EDITABLE.includes(row.state)) throw new ConflictError("Only a draft not in review can be discarded.", "draft-not-editable");
     await this.change(ctx, async (tx) => {
       await this.drafts.in(tx).delete(id);
@@ -98,33 +100,14 @@ export class DraftService extends BaseService {
 
   /** Runs the six checks now and keeps their results with the draft. */
   async check(ctx: RequestContext, id: string): Promise<CheckReport> {
-    const row = this.mine(ctx, await this.drafts.find(id));
+    const row = DraftAccess.visible(ctx, await this.drafts.find(id));
     const checks = await this.checks.run(ctx, row);
     await this.drafts.recordChecks(id, checks);
     return { passed: checks.every((c) => c.passed), checks };
   }
 
-  /** Changes when the draft is saved. */
-  static etag(row: Pick<DraftRow, "revision">): string {
-    return `"${row.revision}"`;
-  }
-
-  private static revisionOf(ifMatch: string | undefined): number {
-    const match = /^(?:W\/)?"(\d+)"$/.exec(ifMatch?.trim() ?? "");
-    if (!match) throw new BadRequestError("Send If-Match with the ETag of the draft you read.", undefined, "if-match-required");
-    return Number(match[1]);
-  }
-
-  /** The draft, if the caller may work on it; one it may not see is not found (F17). */
-  private mine(ctx: RequestContext, row: DraftRow | undefined): DraftRow {
-    if (!row || !(ctx.caller.hasRole("reviewer") || ctx.caller.mayPublishUnder(namespaceOf(row.authorityId)))) {
-      throw new NotFoundError("No draft has this id.");
-    }
-    return row;
-  }
-
   /** What a draft holds, checked only as far as saving needs: a size, and an identifier under a namespace the caller may use. */
-  private content(ctx: RequestContext, input: DraftInput): { authorityId: string; cad: Record<string, unknown>; visibilityLevel: VisibilityLevel; visibilityGroups: string[] } {
+  content(ctx: RequestContext, input: DraftInput): { authorityId: string; cad: Record<string, unknown>; visibilityLevel: VisibilityLevel; visibilityGroups: string[] } {
     const cad = input.cad as Record<string, unknown>;
     if (Buffer.byteLength(JSON.stringify(cad), "utf8") > MAX_CAD_BYTES) {
       throw new BadRequestError(`A CAD is at most ${MAX_CAD_BYTES / 1024} KB.`, [{ check: "schema", passed: false, path: "/body/cad", message: "is too large" }], "too-large");
@@ -138,40 +121,6 @@ export class DraftService extends BaseService {
     if (!ctx.caller.mayPublishUnder(namespaceOf(authorityId))) {
       throw new ForbiddenError(`You may not publish under ${namespaceOf(authorityId)}.`, "namespace-not-allowed");
     }
-    const visibility = input.visibility as VisibilitySetting;
-    return {
-      authorityId,
-      cad,
-      visibilityLevel: visibility.level === "signed-in" ? "signed_in" : visibility.level,
-      visibilityGroups: visibility.level === "groups" ? [...new Set(visibility.groups ?? [])] : [],
-    };
-  }
-
-  private async entry(row: DraftRow): Promise<Draft> {
-    const draft: Draft = {
-      id: row.id,
-      state: row.state,
-      authorityId: row.authorityId,
-      cad: row.cad as Draft["cad"],
-      visibility: row.visibilityLevel === "groups" ? { level: "groups", groups: row.visibilityGroups } : { level: row.visibilityLevel === "signed_in" ? "signed-in" : "public" },
-      checks: row.checks,
-      createdBy: row.createdBy,
-      updatedAt: row.updatedAt.toISOString(),
-    };
-    if (row.baseVersion !== null) {
-      draft.baseVersion = String(row.baseVersion);
-      const base = await this.authorities.find(row.authorityId, row.baseVersion);
-      if (base) {
-        draft.changes = changedFields(base.cad, row.cad).map((field) => ({
-          path: `/${field}`,
-          ...(field in base.cad ? { before: base.cad[field] } : {}),
-          ...(field in row.cad ? { after: row.cad[field] } : {}),
-        }));
-      }
-    }
-    if (row.reviewNote) draft.reviewNote = row.reviewNote;
-    if (row.submittedBy) draft.submittedBy = row.submittedBy;
-    if (row.submittedAt) draft.submittedAt = row.submittedAt.toISOString();
-    return draft;
+    return { authorityId, cad, ...VisibilitySetting.toStored(input.visibility as Visibility) };
   }
 }

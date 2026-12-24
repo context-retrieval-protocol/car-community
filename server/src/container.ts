@@ -39,6 +39,12 @@ import { DomainService } from "./services/domains/domain.service.js";
 import { NamespaceService } from "./services/namespaces/namespace.service.js";
 import { DraftChecks } from "./services/drafts/draft-checks.js";
 import { DraftService } from "./services/drafts/draft.service.js";
+import { DraftPresenter } from "./services/drafts/draft-presenter.js";
+import { ReviewService } from "./services/drafts/review.service.js";
+import { RegistrationService } from "./services/drafts/registration.service.js";
+import { Publication } from "./services/authorities/publication.js";
+import { RegistrationsController } from "./v1/registrations/registrations.controller.js";
+import { RegistrationsRouter } from "./v1/registrations/registrations.router.js";
 import { DraftRepository } from "./repositories/draft.repository.js";
 import { type EndpointProbe, SafeEndpointProbe } from "./lib/net/endpoint-probe.js";
 import { DraftsController } from "./v1/drafts/drafts.controller.js";
@@ -82,6 +88,8 @@ export interface Container {
     domains: DomainService;
     namespaces: NamespaceService;
     drafts: DraftService;
+    review: ReviewService;
+    registrations: RegistrationService;
     settings: SettingsService;
     seed: SeedImportService;
   };
@@ -118,34 +126,37 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
   const authorityRepository = new AuthorityRepository(db);
   const settings = new SettingsService(deps, new SettingsRepository(db));
   const presenter = new CadPresenter(config.REGISTRY_ID ?? config.PUBLIC_URL);
+  const draftRepository = new DraftRepository(db);
+  const authorityService = new AuthorityService(deps, authorityRepository, presenter);
+  const publication = new Publication(authorityRepository, new AuthorityWriter(db), presenter.registryId);
+  const draftPresenter = new DraftPresenter(authorityRepository);
+  const draftChecks = new DraftChecks({
+    contracts,
+    authorities: authorityRepository,
+    drafts: draftRepository,
+    namespaces: new NamespaceRepository(db),
+    probe: options.endpointProbe ?? new SafeEndpointProbe(),
+  });
+  const drafts = new DraftService(deps, draftRepository, authorityRepository, draftChecks, contracts, draftPresenter);
+  const review = new ReviewService(deps, draftRepository, draftChecks, publication, settings, draftPresenter, authorityService);
   const access = new AccessService(deps, new RoleAssignmentRepository(db), new NamespaceRepository(db));
   const signInParts = signIn(config, db, access);
   const services = {
     access,
     signIn: signInParts?.service,
-    authorities: new AuthorityService(deps, authorityRepository, presenter),
+    authorities: authorityService,
     domains: new DomainService(deps, new DomainRepository(db)),
     namespaces: new NamespaceService(deps, new NamespaceRepository(db), options.txtResolver ?? new DnsTxtResolver()),
-    drafts: new DraftService(
-      deps,
-      new DraftRepository(db),
-      authorityRepository,
-      new DraftChecks({
-        contracts,
-        authorities: authorityRepository,
-        drafts: new DraftRepository(db),
-        namespaces: new NamespaceRepository(db),
-        probe: options.endpointProbe ?? new SafeEndpointProbe(),
-      }),
-      contracts,
-    ),
+    drafts,
+    review,
+    registrations: new RegistrationService(authorityRepository, draftRepository, drafts, review, publication),
     settings,
     seed: new SeedImportService(deps, contracts, {
       authorities: authorityRepository,
       writer: new AuthorityWriter(db),
       domains: new DomainRepository(db),
       namespaces: new NamespaceRepository(db),
-      registryId: presenter.registryId,
+      publication,
     }),
   };
 
@@ -180,7 +191,8 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
       new DomainsRouter(routerDeps, new DomainsController(services.domains)),
       new RoleAssignmentsRouter(routerDeps, new RoleAssignmentsController(services.access)),
       new NamespacesRouter(routerDeps, new NamespacesController(services.namespaces)),
-      new DraftsRouter(routerDeps, new DraftsController(services.drafts)),
+      new DraftsRouter(routerDeps, new DraftsController(services.drafts, services.review)),
+      new RegistrationsRouter(routerDeps, new RegistrationsController(services.registrations)),
       new RegistryRouter(routerDeps, new RegistryController(new RegistryInfoService(contracts, presenter.registryId))),
     ],
     mcp,

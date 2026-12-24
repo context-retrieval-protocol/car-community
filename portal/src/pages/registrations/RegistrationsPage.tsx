@@ -13,7 +13,7 @@ import { useDrafts, useRegistered } from "@/hooks/use-registry";
 import { useSession } from "@/hooks/use-session";
 import { countOf, formatDate } from "@/lib/format";
 import { authorityPath, draftPath, REGISTER_PATH } from "@/lib/paths";
-import { DRAFT_STATE } from "@/lib/registry-labels";
+import { DRAFT_STATE, draftName } from "@/lib/registry-labels";
 import { hasRole } from "@/lib/roles";
 import type { AuthorityResult, Draft } from "@/services/registry.service";
 
@@ -35,11 +35,9 @@ function registrations(published: AuthorityResult[], drafts: Draft[]): Registrat
   for (const draft of drafts.filter((d) => d.state !== "published")) {
     const id = draft.authorityId ?? "";
     const known = byId.get(id);
-    const typed = (draft.cad as unknown as { name?: unknown }).name;
-    const name = typeof typed === "string" && typed ? typed : id;
     byId.set(id, {
       authorityId: id,
-      name: known?.name ?? name,
+      name: known?.name ?? draftName(draft),
       published: known?.published,
       draft,
       lastChanged: !known || draft.updatedAt > known.lastChanged ? draft.updatedAt : known.lastChanged,

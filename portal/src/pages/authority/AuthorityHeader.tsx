@@ -3,12 +3,18 @@ import { PageHeader } from "@/components/common/layout/PageHeader";
 import { Breadcrumb } from "@/components/common/navigation/Breadcrumb";
 import { StatusBadge } from "@/components/common/status/StatusBadge";
 import { OperationBadge, RegistrationBadge } from "@/components/registry/AuthorityStatusBadges";
-import { authoritiesPath } from "@/lib/paths";
+import { Button } from "@/components/ui/button";
+import { useSession } from "@/hooks/use-session";
+import { authoritiesPath, changePath } from "@/lib/paths";
+import { mayPublishUnder } from "@/lib/roles";
 import type { Cad } from "@/services/registry.service";
 
 /** Name, identifier and status of one authority, with the way back to the directory. */
 export function AuthorityHeader({ authority }: { authority: Cad }) {
   const withdrawn = authority.status.registration === "withdrawn";
+  const session = useSession();
+  // Publishers of its namespace change an authority through a draft; a withdrawn one is never changed again (F15).
+  const editable = !withdrawn && mayPublishUnder(session.data, authority.authorityId.split(":")[2] ?? "");
   return (
     <>
       <div className="hidden md:block">
@@ -27,6 +33,13 @@ export function AuthorityHeader({ authority }: { authority: Cad }) {
             {!withdrawn && <OperationBadge status={authority.status.operation} />}
             <StatusBadge label={`Version ${authority.version}`} className={withdrawn ? undefined : "max-md:hidden"} />
           </>
+        }
+        actions={
+          editable ? (
+            <Button asChild variant="outline">
+              <Link to={changePath(authority.authorityId)}>Edit</Link>
+            </Button>
+          ) : undefined
         }
       />
     </>

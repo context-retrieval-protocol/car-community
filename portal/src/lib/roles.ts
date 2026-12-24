@@ -27,3 +27,9 @@ export function isRole(value: unknown): value is Role {
 export function hasRole(held: Role | undefined, minimum: Role): boolean {
   return held !== undefined && RANK[held] >= RANK[minimum];
 }
+
+/** True when this person may publish under the namespace: a publisher assigned to it, or an administrator (F24). */
+export function mayPublishUnder(session: { role?: Role; namespaces: string[] } | undefined, namespace: string): boolean {
+  if (!session) return false;
+  return hasRole(session.role, "administrator") || (hasRole(session.role, "publisher") && session.namespaces.includes(namespace));
+}

@@ -10,6 +10,13 @@ describe("Caller", () => {
     expect(caller.hasRole("reader")).toBe(false);
   });
 
+  it("is shown by name, else email, else subject (decision 19)", () => {
+    expect(Caller.signedIn({ subject: "s1", name: "Pat Lee", email: "pat@acme.example", groups: [] }, []).displayName).toBe("Pat Lee");
+    expect(Caller.signedIn({ subject: "s1", email: "pat@acme.example", groups: [] }, []).displayName).toBe("pat@acme.example");
+    expect(Caller.signedIn({ subject: "s1", groups: [] }, []).displayName).toBe("s1");
+    expect(Caller.anonymous().displayName).toBe("anonymous");
+  });
+
   it("orders roles: each includes the ones before it", () => {
     const reviewer = signedIn("reviewer");
     expect(reviewer.hasRole("reader")).toBe(true);

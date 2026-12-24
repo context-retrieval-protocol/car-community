@@ -49,7 +49,7 @@ describe("Creating, reading and listing drafts (F9)", () => {
     expect(res.body.baseVersion).toBeUndefined();
     expect(res.headers.etag).toBe('"1"');
     expect(res.headers.location).toBe(`/v1/drafts/${res.body.id}`);
-    expect(await db.auditEvent.count({ where: { action: "draft.created", subject: NEW_ID } })).toBe(1);
+    expect(await db.auditEvent.count({ where: { action: "draft.created", subject: NEW_ID, detail: { path: ["draftId"], equals: res.body.id } } })).toBe(1);
   });
 
   it("starts a change when the identifier is already published, and shows what changed", async () => {
@@ -134,7 +134,7 @@ describe("Saving drafts", () => {
     const { body } = await create();
     expect((await request(app).delete(`/v1/drafts/${body.id}`).set(AS, publisher)).status).toBe(204);
     expectContract(await request(app).get(`/v1/drafts/${body.id}`).set(AS, publisher), "getDraft", 404);
-    expect(await db.auditEvent.count({ where: { action: "draft.discarded", subject: NEW_ID } })).toBe(1);
+    expect(await db.auditEvent.count({ where: { action: "draft.discarded", subject: NEW_ID, detail: { path: ["draftId"], equals: body.id } } })).toBe(1);
   });
 });
 

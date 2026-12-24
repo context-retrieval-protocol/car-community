@@ -8,6 +8,7 @@ export class AuthoritiesRouter extends BaseRouter {
     this.operation("listAuthorities", controller.list)
       .operation("getAuthority", controller.get)
       .operation("getEndpoints", controller.endpoints)
-      .operation("listVersions", controller.versions);
+      .operation("listVersions", controller.versions)
+      .operation("getVersionChanges", controller.versionChanges);
   }
 }
