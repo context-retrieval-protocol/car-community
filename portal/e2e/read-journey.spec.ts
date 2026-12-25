@@ -10,7 +10,7 @@ const LEGACY = "urn:car:initech.example:legacy-integration";
 
 test("the read journey", async ({ page, isPhone, consoleGuard }) => {
   await test.step("Authorities", async () => {
-    await page.goto("/");
+    await page.goto("./");
     await expect(page.getByRole("heading", { level: 1, name: "Authorities" })).toBeVisible();
     await expect(page.getByText(/authorities?\. Complete result\./).first()).toBeVisible();
     await expectAccessible(page);
@@ -56,13 +56,13 @@ test("the read journey", async ({ page, isPhone, consoleGuard }) => {
   await test.step("connect an agent", async () => {
     if (isPhone) await page.getByRole("button", { name: "Open menu" }).click();
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Connect an agent" }).click();
-    await expect(page.getByText(new URL("/mcp", page.url()).href).first()).toBeVisible();
+    await expect(page.getByText(new URL("mcp", new URL("./", process.env.CAR_PORTAL_URL ?? "http://localhost:8480/")).href).first()).toBeVisible();
     await expect(page.getByRole("table", { name: "Tools" }).getByRole("rowheader")).toHaveText(["ca_discover", "ca_describe", "ca_endpoints", "ca_list_domains"]);
     await expectAccessible(page);
   });
 
   await test.step("withdrawn authority, found with the status filter", async () => {
-    await page.goto("/");
+    await page.goto("./");
     if (isPhone) {
       await page.getByRole("button", { name: "Filters" }).click();
       await page.getByRole("dialog", { name: "Filters" }).getByLabel("Registration status").selectOption("withdrawn");
@@ -78,8 +78,8 @@ test("the read journey", async ({ page, isPhone, consoleGuard }) => {
   });
 
   await test.step("an authority that does not exist", async () => {
-    consoleGuard.expect({ status: 404, path: /^\/v1\/authorities\// });
-    await page.goto(`/authorities/${encodeURIComponent("urn:car:acme.example:payroll")}`);
+    consoleGuard.expect({ status: 404, path: /\/v1\/authorities\// });
+    await page.goto(`authorities/${encodeURIComponent("urn:car:acme.example:payroll")}`);
     await expect(page.getByRole("heading", { level: 1, name: "Authority not found" })).toBeVisible();
     await expectAccessible(page);
   });

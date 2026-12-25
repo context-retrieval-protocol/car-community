@@ -10,6 +10,7 @@ import { problemHandler } from "../../src/lib/http/problem-handler.js";
 import { addressUnder } from "../../src/lib/public-address.js";
 import type { SessionRepository, SessionRow, SignInRequestRow } from "../../src/repositories/session.repository.js";
 import { SignInService } from "../../src/services/sign-in/sign-in.service.js";
+import { smokeTarget } from "../../src/smoke/smoke-checks.js";
 
 describe("Addresses under the public address's path", () => {
   it.each([
@@ -134,5 +135,14 @@ describe("Resource metadata per request", () => {
     const res = await request(app).get("/t/acme/v1/x");
     expect(res.status).toBe(401);
     expect(res.headers["www-authenticate"]).toContain('resource_metadata="https://host/t/acme/.well-known/oauth-protected-resource"');
+  });
+});
+
+describe("The smoke command's addresses", () => {
+  it("finds MCP under the registry's address, path kept, unless one is given", () => {
+    expect(smokeTarget("https://example.org/registry/").mcpUrl.href).toBe("https://example.org/registry/mcp");
+    expect(smokeTarget("https://example.org").mcpUrl.href).toBe("https://example.org/mcp");
+    expect(smokeTarget("https://example.org/registry", { mcp: "https://mcp.example.org/" }).mcpUrl.href).toBe("https://mcp.example.org/");
+    expect(() => smokeTarget("ftp://example.org")).toThrow(/not an http/);
   });
 });

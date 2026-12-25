@@ -52,6 +52,7 @@ docker compose -f docker/docker-compose.yml up -d --build
 docker compose -f docker/docker-compose.yml exec postgres psql -U car -d car -c "UPDATE settings SET anonymous_discovery = true WHERE id = 1;"
 npx playwright install chromium        # once
 npm run e2e --workspace portal          # CAR_PORTAL_URL=http://localhost:5173 runs it against the Vite dev server
+                                       # CAR_PORTAL_URL=http://localhost:8480/registry/ against one under a path (end it with /)
 ```
 
 Run it before every pull request that changes the portal.

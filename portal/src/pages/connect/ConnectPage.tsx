@@ -5,6 +5,7 @@ import { type DataColumn, DataTable } from "@/components/common/data/DataTable";
 import { PageHeader } from "@/components/common/layout/PageHeader";
 import { Section } from "@/components/common/layout/Section";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { registryBaseUrl } from "@/lib/base-path";
 
 /** What each tool gives a person reading this page; the contract's own descriptions are written for agents. */
 export const TOOL_SUMMARY: Record<string, string> = {
@@ -27,9 +28,9 @@ const COLUMNS: DataColumn<ToolRow>[] = [
   { id: "returns", header: "What it returns", width: "72%", cell: (tool) => tool.summary },
 ];
 
-/** The MCP server is answered by this same service at /mcp. */
-export function mcpAddress(origin: string = window.location.origin): string {
-  return `${origin}/mcp`;
+/** The MCP server is answered by this same service at mcp, under the path the registry is served from. */
+export function mcpAddress(registry: string = registryBaseUrl()): string {
+  return `${registry}/mcp`;
 }
 
 export function ConnectPage() {

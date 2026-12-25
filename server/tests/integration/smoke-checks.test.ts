@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import express from "express";
 import type { Container } from "../../src/container.js";
 import { addressUnder } from "../../src/lib/public-address.js";
-import { runSmokeChecks, type SmokeTarget } from "../../src/smoke/smoke-checks.js";
+import { runSmokeChecks, type SmokeTarget, smokeTarget } from "../../src/smoke/smoke-checks.js";
 import { testDb } from "../support/database.js";
 import { resetRegistry, seedExamples, testApp, testContainer } from "../support/test-app.js";
 
@@ -103,7 +103,8 @@ describe("Smoke checks against a running registry", () => {
     aliases.push(mounted);
     const host = await listen(mounted);
     const registryUrl = addressUnder(host, "teams/a");
-    const results = await runSmokeChecks(target({ registryUrl, mcpUrl: addressUnder(registryUrl, "mcp") }));
+    // As the command builds it from the address alone: MCP is found under the path.
+    const results = await runSmokeChecks(smokeTarget(registryUrl.href));
     expect(failures(results)).toEqual([]);
     expect(results).toHaveLength(4);
 

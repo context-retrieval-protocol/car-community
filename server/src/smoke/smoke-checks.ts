@@ -18,6 +18,27 @@ export interface SmokeTarget {
   fetch: typeof fetch;
 }
 
+/** A target from the command's addresses: MCP under the registry's address (path kept) unless given. Throws on one that is not http(s). */
+export function smokeTarget(registry: string, options: { mcp?: string; aliases?: string[] } = {}): SmokeTarget {
+  const registryUrl = httpAddress(registry, "The registry address");
+  return {
+    registryUrl,
+    mcpUrl: options.mcp ? httpAddress(options.mcp, "--mcp") : addressUnder(registryUrl, "mcp"),
+    aliasUrls: (options.aliases ?? []).map((a) => httpAddress(a, "--alias")),
+    fetch: globalThis.fetch,
+  };
+}
+
+function httpAddress(value: string, what: string): URL {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed;
+  } catch {
+    // reported below
+  }
+  throw new Error(`${what} is not an http(s) address: ${value}`);
+}
+
 export interface SmokeCheck {
   name(target: SmokeTarget): string;
   run(target: SmokeTarget): Promise<void>;
@@ -68,10 +89,7 @@ const portal: SmokeCheck = {
     expect(res.headers.get("content-type")?.startsWith("text/html"), `${page.href} is not an HTML page`);
     const html = await res.text();
     expect(html.includes('<div id="root"'), `${page.href} is not the portal's page`);
-    // The page's own addresses are relative to its <base href> when it has one: a registry served under a path.
-    const baseHref = /<base[^>]*\shref="([^"]+)"/.exec(html)?.[1];
-    const relativeTo = baseHref ? new URL(baseHref, page) : page;
-    const assets = [...html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"/g)].map((m) => new URL(m[1]!, relativeTo));
+    const assets = [...html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"/g)].map((m) => new URL(m[1]!, page));
     const own = assets.filter((a) => a.origin === target.registryUrl.origin && /\.(js|css)$/.test(a.pathname));
     expect(own.length > 0, `${page.href} names no scripts or stylesheets`);
     // A missing file must not pass as the portal's page, which the registry serves for addresses that accept HTML.
