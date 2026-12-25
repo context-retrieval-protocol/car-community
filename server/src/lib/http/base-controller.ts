@@ -27,8 +27,18 @@ export abstract class BaseController<TService> {
   }
 }
 
+/** Where the registry is served from, set by the application for each request: "" at a host's root. */
+export function basePathOf(res: Response): string {
+  const path: unknown = res.locals.basePath;
+  return typeof path === "string" ? path : "";
+}
+
 function send(res: Response, reply: Reply): void {
-  res.status(reply.status).set(reply.headers);
+  const headers = { ...reply.headers };
+  // Controllers name created resources from the registry's root; a registry served under a path names them under it.
+  const location = headers.Location;
+  if (location?.startsWith("/") && !location.startsWith("//")) headers.Location = basePathOf(res) + location;
+  res.status(reply.status).set(headers);
   if (reply.body === undefined) {
     res.end();
   } else if (reply.contentType) {

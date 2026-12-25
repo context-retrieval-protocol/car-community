@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { runSmokeChecks, type SmokeTarget } from "../smoke/smoke-checks.js";
+import { runSmokeChecks, type SmokeTarget, smokeTarget } from "../smoke/smoke-checks.js";
 
 const USAGE = `Checks a deployed registry from the outside. Read-only.
 
@@ -12,16 +12,6 @@ const USAGE = `Checks a deployed registry from the outside. Read-only.
 Discovery must be open to anonymous callers on the target. Exits 1 when any check fails.
 `;
 
-function url(value: string, what: string): URL {
-  try {
-    const parsed = new URL(value);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed;
-  } catch {
-    // reported below
-  }
-  throw new Error(`${what} is not an http(s) address: ${value}`);
-}
-
 function target(argv: string[]): SmokeTarget {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -32,13 +22,7 @@ function target(argv: string[]): SmokeTarget {
     process.stdout.write(USAGE);
     process.exit(values.help ? 0 : 2);
   }
-  const registryUrl = url(positionals[0]!, "The registry address");
-  return {
-    registryUrl,
-    mcpUrl: values.mcp ? url(values.mcp, "--mcp") : new URL("/mcp", registryUrl),
-    aliasUrls: (values.alias ?? []).map((a) => url(a, "--alias")),
-    fetch: globalThis.fetch,
-  };
+  return smokeTarget(positionals[0]!, { ...(values.mcp ? { mcp: values.mcp } : {}), aliases: values.alias ?? [] });
 }
 
 async function main(): Promise<void> {

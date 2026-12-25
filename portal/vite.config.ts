@@ -26,6 +26,8 @@ function fontLicenses(): Plugin {
 
 // The portal is served by the registry service from /. In development, Vite proxies the API to the local service.
 export default defineConfig({
+  // Relative addresses: the registry may serve the portal under a path, and names it with a <base href>.
+  base: "./",
   plugins: [react(), tailwindcss(), fontLicenses()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {

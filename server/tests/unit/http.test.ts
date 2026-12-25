@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express";
+import express, { type RequestHandler } from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
@@ -50,8 +50,8 @@ class EchoRouter extends BaseRouter {
   }
 }
 
-function appWith(anonymousAllowed: boolean) {
-  const container = createContainer(loadConfig({ DATABASE_URL: "postgresql://nobody@127.0.0.1:1/none", PORTAL_DIST: "./none" }), {
+function appWith(anonymousAllowed: boolean, env: Record<string, string> = {}) {
+  const container = createContainer(loadConfig({ DATABASE_URL: "postgresql://nobody@127.0.0.1:1/none", PORTAL_DIST: "./none", ...env }), {
     inMemoryRateLimits: true,
   });
   // Only the test router: the real ones need a database.
@@ -129,6 +129,15 @@ describe("Contract operations over HTTP", () => {
     expect(res.status).toBe(201);
     expect(res.headers.location).toBe("/v1/drafts/x");
     expect(res.body).toEqual({ received: { note: "Add the limitations." } });
+  });
+
+  it("names a created resource under the path the registry is mounted at, or the path of PUBLIC_URL", async () => {
+    const returned = (app: Parameters<typeof request>[0], path: string) =>
+      request(app).post(path).set(TEST_CALLER_HEADER, "reviewer").set("If-Match", '"1"').send({ note: "x" });
+    const mounted = express().use("/t/acme", open);
+    expect((await returned(mounted, `/t/acme/v1/drafts/${DRAFT_ID}/return`)).headers.location).toBe("/t/acme/v1/drafts/x");
+    const proxied = appWith(true, { PUBLIC_URL: "https://example.org/registry/" });
+    expect((await returned(proxied, `/v1/drafts/${DRAFT_ID}/return`)).headers.location).toBe("/registry/v1/drafts/x");
   });
 
   it("sends 204 without a body", async () => {

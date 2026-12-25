@@ -1,6 +1,7 @@
 import type { Logger } from "pino";
 import type { Mailer } from "../../lib/mail/mailer.js";
 import type { RequestContext } from "../../lib/request-context.js";
+import { addressUnder } from "../../lib/public-address.js";
 import { BaseService, type ServiceDependencies } from "../base.service.js";
 
 /**
@@ -32,7 +33,7 @@ export class AlertService extends BaseService {
           "",
           "Its authorities stay published, but nothing new can be published under it until the record is back and the namespace is checked again.",
           "",
-          `Namespaces: ${new URL("/namespaces", this.registryUrl).href}`,
+          `Namespaces: ${addressUnder(this.registryUrl, "namespaces").href}`,
         ].join("\n"),
       });
     } catch (error) {

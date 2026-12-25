@@ -1,6 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Contracts } from "../lib/contracts.js";
 import { MCP_PROTOCOL_VERSIONS } from "../mcp/registry-mcp-server.js";
+import { addressUnder } from "../lib/public-address.js";
 
 /**
  * Checks that a deployed registry works from the outside, as its users reach it: the portal loads, REST discovery
@@ -15,6 +16,27 @@ export interface SmokeTarget {
   /** Hostnames that must redirect permanently to the registry, path and query kept. */
   aliasUrls: URL[];
   fetch: typeof fetch;
+}
+
+/** A target from the command's addresses: MCP under the registry's address (path kept) unless given. Throws on one that is not http(s). */
+export function smokeTarget(registry: string, options: { mcp?: string; aliases?: string[] } = {}): SmokeTarget {
+  const registryUrl = httpAddress(registry, "The registry address");
+  return {
+    registryUrl,
+    mcpUrl: options.mcp ? httpAddress(options.mcp, "--mcp") : addressUnder(registryUrl, "mcp"),
+    aliasUrls: (options.aliases ?? []).map((a) => httpAddress(a, "--alias")),
+    fetch: globalThis.fetch,
+  };
+}
+
+function httpAddress(value: string, what: string): URL {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed;
+  } catch {
+    // reported below
+  }
+  throw new Error(`${what} is not an http(s) address: ${value}`);
 }
 
 export interface SmokeCheck {
@@ -54,7 +76,7 @@ async function getExpecting(target: SmokeTarget, url: URL, status: number, init:
 const ready: SmokeCheck = {
   name: () => "The registry is ready",
   async run(target) {
-    await getExpecting(target, new URL("/readyz", target.registryUrl), 200);
+    await getExpecting(target, addressUnder(target.registryUrl, "readyz"), 200);
   },
 };
 
@@ -62,7 +84,7 @@ const ready: SmokeCheck = {
 const portal: SmokeCheck = {
   name: () => "The portal loads",
   async run(target) {
-    const page = new URL("/", target.registryUrl);
+    const page = addressUnder(target.registryUrl, "");
     const res = await getExpecting(target, page, 200, { headers: { Accept: "text/html" } });
     expect(res.headers.get("content-type")?.startsWith("text/html"), `${page.href} is not an HTML page`);
     const html = await res.text();
@@ -84,7 +106,7 @@ const portal: SmokeCheck = {
 const discovery: SmokeCheck = {
   name: () => "REST discovery answers",
   async run(target) {
-    const res = await getExpecting(target, new URL("/v1/authorities?limit=1", target.registryUrl), 200, { headers: { Accept: "application/json" } });
+    const res = await getExpecting(target, addressUnder(target.registryUrl, "v1/authorities?limit=1"), 200, { headers: { Accept: "application/json" } });
     const check = Contracts.instance().responseValidator("listAuthorities", 200)(await res.json());
     expect(check.ok, `the listing does not match the contract: ${check.ok ? "" : JSON.stringify(check.issues)}`);
   },
@@ -126,7 +148,7 @@ function redirects(alias: URL): SmokeCheck {
       const probe = new URL("/authorities?q=smoke", alias);
       const res = await get(target, probe, { redirect: "manual" });
       expect(res.status === 301 || res.status === 308, `${probe.href} answered ${res.status}, expected a permanent redirect`);
-      const wanted = new URL("/authorities?q=smoke", target.registryUrl).href;
+      const wanted = addressUnder(target.registryUrl, "authorities?q=smoke").href;
       expect(res.headers.get("location") === wanted, `${probe.href} redirects to ${res.headers.get("location")}, expected ${wanted}`);
     },
   };

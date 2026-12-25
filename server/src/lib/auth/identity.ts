@@ -5,7 +5,8 @@ export type Claims = Record<string, unknown>;
 
 /**
  * Reads who someone is from their token's claims: the subject, and only the name, email and group names (N10).
- * The groups claim may be a dotted path, for providers that nest it (realm_access.roles).
+ * The groups claim may be a dotted path, for providers that nest it (realm_access.roles), and may name several
+ * claims, comma-separated (groups,roles): their names are put together, so a provider's roles map like groups.
  */
 export function identityFromClaims(claims: Claims, groupsClaim: string): CallerIdentity {
   const subject = claims.sub;
@@ -25,13 +26,21 @@ export function scopesOf(claims: Claims): string[] {
   return [];
 }
 
-function groupsOf(claims: Claims, path: string): string[] {
+function groupsOf(claims: Claims, paths: string): string[] {
+  const names = paths
+    .split(",")
+    .map((path) => path.trim())
+    .filter(Boolean)
+    .flatMap((path) => groupsAt(claims, path));
+  return [...new Set(names)];
+}
+
+function groupsAt(claims: Claims, path: string): string[] {
   let value: unknown = claims;
   for (const part of path.split(".")) value = value && typeof value === "object" ? (value as Claims)[part] : undefined;
   if (!Array.isArray(value)) return [];
   // Some providers send full paths (/team/sub-team); a group is named by its last part.
-  const names = value.filter((g): g is string => typeof g === "string").map((g) => g.replace(/^.*\//, "")).filter(Boolean);
-  return [...new Set(names)];
+  return value.filter((g): g is string => typeof g === "string").map((g) => g.replace(/^.*\//, "")).filter(Boolean);
 }
 
 function text(value: unknown): string | undefined {

@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { CallerIdentity } from "../../lib/caller.js";
-import { identityFromClaims } from "../../lib/auth/identity.js";
+import { type Claims, identityFromClaims } from "../../lib/auth/identity.js";
 import { OidcProvider } from "../../lib/auth/oidc-provider.js";
 import type { SessionLookup } from "../../lib/auth/oidc-authenticator.js";
+import { addressUnder } from "../../lib/public-address.js";
 import type { SessionRepository } from "../../repositories/session.repository.js";
 
 export interface SignInSettings {
@@ -10,6 +11,11 @@ export interface SignInSettings {
   scopes: string;
   groupsClaim: string;
   sessionTtlHours: number;
+  /**
+   * Called once a session is saved, with the key it is stored under and the provider's ID token claims: for a
+   * registry that keeps more about a session than this one does (the provider's session id, for sign-out).
+   */
+  onSessionStarted?: (session: { tokenHash: string; claims: Claims }) => Promise<void>;
 }
 
 /** A sign-in started at most this long ago may still finish. */
@@ -57,13 +63,15 @@ export class SignInService implements SessionLookup {
     const claims = await this.provider.finish(callbackUrl, { state, nonce: request.nonce, codeVerifier: request.codeVerifier });
     const identity = identityFromClaims(claims, this.settings.groupsClaim);
     const token = randomBytes(32).toString("base64url");
-    await this.sessions.create(SignInService.hash(token), {
+    const tokenHash = SignInService.hash(token);
+    await this.sessions.create(tokenHash, {
       subject: identity.subject,
       name: identity.name ?? null,
       email: identity.email ?? null,
       groups: identity.groups,
       expiresAt: new Date(this.now().getTime() + this.sessionMaxAgeMs),
     });
+    await this.settings.onSessionStarted?.({ tokenHash, claims });
     return { token, returnTo: request.returnTo };
   }
 
@@ -79,15 +87,21 @@ export class SignInService implements SessionLookup {
   /** Ends the session, and returns the provider's sign-out address when it offers one. */
   async end(token: string | undefined): Promise<URL | undefined> {
     if (token) await this.sessions.delete(SignInService.hash(token));
-    return this.provider.signOutUrl(new URL("/", this.settings.publicUrl).href);
+    return this.provider.signOutUrl(addressUnder(this.settings.publicUrl, "").href);
   }
 
   async pruneExpired(): Promise<number> {
     return this.sessions.pruneExpired(this.now());
   }
 
+  /** A portal page, by its path inside the portal (/authorities/x), as a path from the host's root: under PUBLIC_URL's path. */
+  pagePath(path: string): string {
+    const address = addressUnder(this.settings.publicUrl, path);
+    return address.pathname + address.search;
+  }
+
   private get redirectUri(): string {
-    return new URL("/auth/callback", this.settings.publicUrl).href;
+    return addressUnder(this.settings.publicUrl, "auth/callback").href;
   }
 
   /** Only a path on this registry: never another site, so sign-in cannot be used to send someone elsewhere. */

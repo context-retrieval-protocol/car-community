@@ -100,7 +100,7 @@ REST and MCP requests count together. Each caller may make 60 requests a minute 
 
 ## Portal
 
-The service serves the built portal from `/` (the folder in `PORTAL_DIST`; the image sets it). Any address that is not `/v1`, `/mcp`, `/auth`, `/.well-known`, `/healthz` or `/readyz` and asks for HTML gets the portal's page, which then shows the right screen, so portal addresses can be bookmarked and shared. The portal reads the same REST API as everyone else, with the same sign-in, visibility and rate limits. The licenses of the fonts it carries are served at `/licenses/`.
+The service serves the built portal from `/`, or from the path it is served under (the folder in `PORTAL_DIST`; the image sets it). Any address that is not `/v1`, `/mcp`, `/auth`, `/.well-known`, `/healthz` or `/readyz` and asks for HTML gets the portal's page, which then shows the right screen, so portal addresses can be bookmarked and shared. The portal reads the same REST API as everyone else, with the same sign-in, visibility and rate limits. The licenses of the fonts it carries are served at `/licenses/`.
 
 ## Behind a reverse proxy
 
@@ -122,6 +122,23 @@ old-name.example.org {
 }
 ```
 
+## Under a path
+
+The registry can be served under a path of a host, such as `https://example.org/registry/`, beside other sites. Set `PUBLIC_URL` to that address, path included, and have the proxy strip the path before passing requests on (a program that builds on the server can instead mount `createApp` under the path; the registry then reads the path from the mount).
+
+- The portal's page carries a `<base href>` naming the path, and the portal's files, pages, API calls and sign-in stay under it.
+- Sign-in comes back to `<PUBLIC_URL>/auth/callback`: register that address with the provider, and `<PUBLIC_URL>/` as the address to return to after signing out.
+- The session cookie is named after the path (`__Host-car_session-registry`), so registries under different paths of one host keep separate sessions.
+- The smoke test takes the address with its path, and finds `/mcp` under it unless `--mcp` says otherwise.
+
+```caddyfile
+example.org {
+	handle_path /registry/* {
+		reverse_proxy registry:8480
+	}
+}
+```
+
 ## Telemetry
 
 With `OTEL_EXPORTER_OTLP_ENDPOINT` set, the registry exports traces, metrics and its log lines over OTLP; the standard `OTEL_*` variables choose the protocol and exporters. The default protocol is `http/protobuf` (port 4318 on most collectors). If your collector takes no metrics, set `OTEL_METRICS_EXPORTER=none`. Log lines go to standard output either way.
@@ -137,8 +154,8 @@ docker run --rm ghcr.io/context-retrieval-protocol/car-community:<commit> node d
 
 | Check | Passes when |
 |---|---|
-| The registry is ready | `/readyz` answers 200 |
-| The portal loads | `/` is the portal's page, and every script and stylesheet it names comes back as a script or stylesheet |
+| The registry is ready | `readyz` under the registry's address answers 200 |
+| The portal loads | The registry's address is the portal's page, and every script and stylesheet it names comes back as a script or stylesheet |
 | REST discovery answers | `GET /v1/authorities` answers 200 without sign-in, with a body the contract allows |
 | An MCP client calls ca_discover | The official MCP client connects on the current protocol revision, is offered every tool of the contract and calls `ca_discover` without an error |
 | An alias redirects | Each `--alias` answers with a permanent redirect to the same path and query on the registry |

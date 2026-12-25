@@ -1,5 +1,6 @@
 import { isRole, type Role } from "@/lib/roles";
 import { ApiError } from "./api-error";
+import { registryBaseUrl } from "@/lib/base-path";
 
 /** The person using the portal, as the registry knows them. */
 export interface PortalSession {
@@ -14,7 +15,7 @@ export interface PortalSession {
 }
 
 export interface SessionServiceOptions {
-  /** Defaults to the page's own origin: the registry service serves the portal. */
+  /** Defaults to the registry serving the page: its origin and the path it is mounted at. */
   baseUrl?: string;
   fetch?: typeof globalThis.fetch;
 }
@@ -28,7 +29,7 @@ export class SessionService {
   private readonly fetch: typeof globalThis.fetch;
 
   constructor(options: SessionServiceOptions = {}) {
-    this.baseUrl = options.baseUrl ?? window.location.origin;
+    this.baseUrl = options.baseUrl ?? registryBaseUrl();
     this.fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   }
 

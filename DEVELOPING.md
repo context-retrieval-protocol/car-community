@@ -52,6 +52,7 @@ docker compose -f docker/docker-compose.yml up -d --build
 docker compose -f docker/docker-compose.yml exec postgres psql -U car -d car -c "UPDATE settings SET anonymous_discovery = true WHERE id = 1;"
 npx playwright install chromium        # once
 npm run e2e --workspace portal          # CAR_PORTAL_URL=http://localhost:5173 runs it against the Vite dev server
+                                       # CAR_PORTAL_URL=http://localhost:8480/registry/ against one under a path (end it with /)
 ```
 
 Run it before every pull request that changes the portal.
@@ -137,6 +138,8 @@ The server is also a library: `@car-community/server` exports what a program nee
 | `createContainer(config, options)`, `createApp(container)` | The composition root and the HTTP application, to compose them differently |
 | `loadConfig(env)` and the `Config` type | The configuration, read and checked as the service reads it |
 | `Caller`, `Authenticator`, `Role` | What an authenticator passed as a container option implements and returns |
+| `createSignIn(options, db, roles)` | Sign-in with one OpenID Connect provider: session service, cookie, authenticator, `/auth` router and resource metadata address, as the container builds from the configuration. A program serving several registries from one process builds one per registry; `onSessionStarted` tells it about each new session |
+| `addressUnder(publicUrl, path)` | An address under the public address's path, as the registry builds its own |
 
 `container` takes the same options as `createContainer` (`authenticator`, `probes`, `txtResolver`, `endpointProbe`, `mailer`, `db`), so a program replaces a part without copying the code that wires it. `@car-community/server/telemetry` is the OpenTelemetry setup to load with `node --import` before anything else. `src/main.ts` and `src/worker.ts` are only these calls plus signal handling; keep it that way, so the library and the service never drift apart.
 
@@ -151,7 +154,7 @@ The server is also a library: `@car-community/server` exports what a program nee
 
 ## The portal
 
-The portal is a Vite single-page app that the registry service serves from `/`. Pages follow the boards of the portal design one for one, at 1280 px and at the phone width (below 820 px, the `md` breakpoint).
+The portal is a Vite single-page app that the registry service serves from `/`, or from the path it is served under: the service puts a `<base href>` in the page, and `src/lib/base-path.ts` gives the router's basename and the API's address from it. Build files are named relative to the page (`base: "./"`), so nothing in the portal names an address from the host's root. Pages follow the boards of the portal design one for one, at 1280 px and at the phone width (below 820 px, the `md` breakpoint).
 
 - Pages never call the REST client. They use the hooks in `src/hooks/use-registry.ts`, which call `RegistryService`, which calls the client generated from the contract. Lists page with the registry's cursor through `usePagedQuery` and always show the count and whether the result is complete.
 - A failed request shows the registry's problem with a retry (`ErrorState`), never an empty list. 404 on an authority shows the not-found page, the same for missing and hidden.

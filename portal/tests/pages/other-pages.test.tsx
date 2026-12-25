@@ -35,6 +35,18 @@ describe("Connect an agent page", () => {
     expect(tools).toEqual(toolContract.tools.map((tool) => tool.name));
   });
 
+  it("gives the MCP address under the path the registry is served from", () => {
+    const base = document.createElement("base");
+    base.href = "/t/acme/";
+    document.head.append(base);
+    try {
+      renderRoute("/connect");
+      expect(screen.getAllByText(`${window.location.origin}/t/acme/mcp`)[0]).toBeInTheDocument();
+    } finally {
+      base.remove();
+    }
+  });
+
   it("has a reader's summary for every tool in the contract", () => {
     expect(Object.keys(TOOL_SUMMARY).sort()).toEqual(toolContract.tools.map((tool) => tool.name).sort());
   });
