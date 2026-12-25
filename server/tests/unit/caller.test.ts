@@ -40,3 +40,44 @@ describe("Caller", () => {
     expect(signedIn("reader", { subject: "kc|42" }).actor).toBe("kc|42");
   });
 });
+
+describe("Caller within a reach (a host's API client)", () => {
+  const reach = { namespaces: ["acme.example"], domains: ["urn:car:domain:data"], authorities: ["urn:car:globex.example:payments"] };
+
+  it("has no reach unless one is given, and keeps it when its role is capped", () => {
+    expect(signedIn("reviewer").reach).toBeUndefined();
+    const within = signedIn("reviewer").within(reach);
+    expect(within.reach).toEqual(reach);
+    expect(within.limitedTo("reader").reach).toEqual(reach);
+    expect(within.limitedTo("reader").hasRole("reviewer")).toBe(false);
+  });
+
+  it("publishes only under a namespace both granted and in its reach, administrators included", () => {
+    const publisher = signedIn("publisher", { namespaces: ["acme.example", "globex.example"] }).within(reach);
+    expect(publisher.mayPublishUnder("acme.example")).toBe(true);
+    expect(publisher.mayPublishUnder("globex.example")).toBe(false);
+    expect(signedIn("administrator").within(reach).mayPublishUnder("initech.example")).toBe(false);
+    expect(signedIn("administrator").within(reach).mayPublishUnder("acme.example")).toBe(true);
+  });
+
+  it("reviews only under the namespaces in its reach", () => {
+    expect(signedIn("reviewer").mayReviewUnder("initech.example")).toBe(true);
+    expect(signedIn("reviewer").within(reach).mayReviewUnder("initech.example")).toBe(false);
+    expect(signedIn("reviewer").within(reach).mayReviewUnder("acme.example")).toBe(true);
+    expect(signedIn("publisher").within(reach).mayReviewUnder("acme.example")).toBe(false);
+  });
+
+  it("lists the namespaces of its reach, no more than it would without one", () => {
+    expect(signedIn("reviewer").listedNamespaces()).toBeUndefined();
+    expect(signedIn("reviewer").within(reach).listedNamespaces()).toEqual(["acme.example"]);
+    expect(signedIn("publisher", { namespaces: ["globex.example"] }).within(reach).listedNamespaces()).toEqual([]);
+    expect(signedIn("publisher", { namespaces: ["acme.example", "globex.example"] }).listedNamespaces()).toEqual(["acme.example", "globex.example"]);
+  });
+
+  it("is a copy: changing the given lists later changes nothing", () => {
+    const namespaces = ["acme.example"];
+    const within = signedIn("reader").within({ namespaces, domains: [], authorities: [] });
+    namespaces.push("globex.example");
+    expect(within.reach?.namespaces).toEqual(["acme.example"]);
+  });
+});

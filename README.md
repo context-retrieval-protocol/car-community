@@ -37,7 +37,7 @@ docker compose -f docker/docker-compose.yml up --build
 
 This starts PostgreSQL, Keycloak (sign-in for local development), runs the database migrations, imports the example authorities and starts the registry at http://localhost:8480. `/healthz` answers while the process runs; `/readyz` answers while the database and the job worker do.
 
-To work on the code, see [DEVELOPING.md](DEVELOPING.md). Configuration is described in [docs/configuration.md](docs/configuration.md), deployment in [docs/deployment.md](docs/deployment.md), and backups, restores and the load test in [docs/operations.md](docs/operations.md). How the parts fit together is in [docs/architecture.md](docs/architecture.md). Programs that build on the registry can use the server as a library ([DEVELOPING.md](DEVELOPING.md#building-on-the-server)).
+To work on the code, see [DEVELOPING.md](DEVELOPING.md). Configuration is described in [docs/configuration.md](docs/configuration.md), deployment in [docs/deployment.md](docs/deployment.md), and backups, restores and the load test in [docs/operations.md](docs/operations.md). How the parts fit together is in [docs/architecture.md](docs/architecture.md). Programs that build on the registry can use the server as a library ([DEVELOPING.md](DEVELOPING.md#building-on-the-server)), limit their own API clients to some authorities with a reach, and add pages to the portal ([DEVELOPING.md](DEVELOPING.md#the-portal-as-a-library)).
 
 ## Repository layout
 

@@ -34,6 +34,19 @@ export interface CallerIdentity {
   groups: string[];
 }
 
+/**
+ * The authorities a caller is limited to, whatever its role: those under the namespaces, those in the domains and
+ * those named. A host that issues its own API clients sets it; a caller without a reach is not limited. A reach with
+ * all three lists empty reaches nothing.
+ */
+export interface Reach {
+  namespaces: readonly string[];
+  /** Information Domain identifiers, matched against the authority's current version. */
+  domains: readonly string[];
+  /** Authority identifiers. */
+  authorities: readonly string[];
+}
+
 export class Caller {
   private constructor(
     readonly identity: CallerIdentity | undefined,
@@ -41,7 +54,35 @@ export class Caller {
     readonly roles: ReadonlySet<Role>,
     /** Namespaces this caller may publish under (F24). */
     readonly publisherNamespaces: readonly string[],
+    /** The authorities this caller is limited to; undefined for no limit. */
+    readonly reach?: Reach,
   ) {}
+
+  /** The same caller limited to a reach. Publishing, review and every read keep within it. */
+  within(reach: Reach): Caller {
+    const copy = (list: readonly string[]) => Object.freeze([...new Set(list)]);
+    const frozen: Reach = Object.freeze({ namespaces: copy(reach.namespaces), domains: copy(reach.domains), authorities: copy(reach.authorities) });
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, frozen);
+  }
+
+  /**
+   * True when no reach limits the caller, or the reach names this namespace. Whether an authority is in reach is
+   * decided with its visibility (services/visibility.ts).
+   */
+  reachesNamespace(namespace: string): boolean {
+    return !this.reach || this.reach.namespaces.includes(namespace);
+  }
+
+  /**
+   * The namespaces whose drafts and namespace entries the caller may list, or undefined for every one: a reviewer
+   * lists all, anyone else those it publishes under, and a caller with a reach no more than the namespaces it names.
+   */
+  listedNamespaces(): readonly string[] | undefined {
+    const own = this.hasRole("reviewer") ? undefined : this.publisherNamespaces;
+    const reach = this.reach?.namespaces;
+    if (!reach) return own;
+    return own ? own.filter((n) => reach.includes(n)) : reach;
+  }
 
   static anonymous(): Caller {
     return new Caller(undefined, new Set(), []);
@@ -98,10 +139,16 @@ export class Caller {
     if (maximum && best && RANK[best] > RANK[maximum]) roles.push(maximum);
     const capped = new Set(roles);
     const namespaces = maximum && RANK[maximum] >= RANK.publisher ? this.publisherNamespaces : [];
-    return new Caller(this.identity, capped, namespaces);
+    return new Caller(this.identity, capped, namespaces, this.reach);
   }
 
+  /** Publishing under a namespace needs the right to it and, for a caller with a reach, that namespace in the reach. */
   mayPublishUnder(namespace: string): boolean {
-    return this.hasRole("administrator") || this.publisherNamespaces.includes(namespace);
+    return (this.hasRole("administrator") || this.publisherNamespaces.includes(namespace)) && this.reachesNamespace(namespace);
+  }
+
+  /** Reviewing the drafts under a namespace: a reviewer, within its reach. */
+  mayReviewUnder(namespace: string): boolean {
+    return this.hasRole("reviewer") && this.reachesNamespace(namespace);
   }
 }

@@ -34,7 +34,7 @@ export class NamespaceService extends BaseService {
   }
 
   async list(ctx: RequestContext, page: PageRequest): Promise<NamespacePage> {
-    const only = ctx.caller.hasRole("reviewer") ? undefined : ctx.caller.publisherNamespaces;
+    const only = ctx.caller.listedNamespaces();
     const queryKey = Cursor.queryKey({ namespaces: only ?? "all" });
     const after = page.cursor ? String(Cursor.decode(page.cursor, queryKey)[0]) : undefined;
     const [rows, total] = await Promise.all([this.namespaces.list(only, page.limit, after), this.namespaces.count(only)]);

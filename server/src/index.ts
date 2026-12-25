@@ -7,7 +7,7 @@ export { type Config, loadConfig } from "./config/config.js";
 export { type Container, type ContainerOptions, createContainer } from "./container.js";
 export { type RunningRegistry, type RunningWorker, type StartOptions, startRegistry, startWorker } from "./start.js";
 export { type Authenticator } from "./lib/auth/authenticator.js";
-export { Caller, type CallerIdentity, type Role } from "./lib/caller.js";
+export { Caller, type CallerIdentity, type Reach, ROLE_SCOPES, type Role } from "./lib/caller.js";
 export { createSignIn, type SignIn, type SignInOptions } from "./auth/sign-in.js";
 export { type Claims } from "./lib/auth/identity.js";
 export { addressUnder } from "./lib/public-address.js";

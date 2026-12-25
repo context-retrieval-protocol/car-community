@@ -20,105 +20,119 @@ import { ConnectPage } from "@/pages/connect/ConnectPage";
 import { DomainsPage } from "@/pages/domains/DomainsPage";
 import { NotFoundPage } from "@/pages/not-found/NotFoundPage";
 import { SignInFailedPage } from "@/pages/sign-in-failed/SignInFailedPage";
-import { MENU, REGISTRY_TITLE } from "./menu";
+import { MENU, type MenuSection, REGISTRY_TITLE } from "./menu";
 
-/** Every portal page. Addresses are built with lib/paths.ts; keep the two in step. */
-export const routes: RouteObject[] = [
-  {
-    element: (
-      <AppShell title={REGISTRY_TITLE} sections={MENU}>
-        <Outlet />
-      </AppShell>
-    ),
-    children: [
-      { index: true, element: <AuthoritiesPage /> },
-      {
-        path: "authorities/:authorityId",
-        element: <AuthorityLayout />,
-        children: [
-          { index: true, element: <OverviewTab /> },
-          { path: "endpoints", element: <EndpointsTab /> },
-          { path: "semantic-model", element: <SemanticModelTab /> },
-          { path: "history", element: <HistoryTab /> },
-          { path: "description", element: <DescriptionTab /> },
-        ],
-      },
-      { path: "domains", element: <DomainsPage /> },
-      { path: "connect", element: <ConnectPage /> },
-      {
-        path: "registrations",
-        element: (
-          <RequireRole minimum="publisher" title="Registrations">
-            <RegistrationsPage />
-          </RequireRole>
-        ),
-      },
-      {
-        path: "registrations/new",
-        element: (
-          <RequireRole minimum="publisher" title="Register an authority">
-            <RegisterPage />
-          </RequireRole>
-        ),
-      },
-      {
-        path: "registrations/drafts/:draftId",
-        element: (
-          <RequireRole minimum="publisher" title="Register an authority">
-            <RegisterPage />
-          </RequireRole>
-        ),
-      },
-      {
-        path: "namespaces",
-        element: (
-          <RequireRole minimum="publisher" title="Namespaces">
-            <NamespacesPage />
-          </RequireRole>
-        ),
-      },
-      {
-        path: "reviews",
-        element: (
-          <RequireRole minimum="reviewer" title="Reviews">
-            <ReviewsPage />
-          </RequireRole>
-        ),
-      },
-      {
-        path: "reviews/:draftId",
-        element: (
-          <RequireRole minimum="reviewer" title="Review a change">
-            <ReviewPage />
-          </RequireRole>
-        ),
-      },
-      {
-        path: "access",
-        element: (
-          <RequireRole minimum="administrator" title="Access">
-            <AccessPage />
-          </RequireRole>
-        ),
-      },
-      {
-        path: "audit",
-        element: (
-          <RequireRole minimum="administrator" title="Audit log">
-            <AuditPage />
-          </RequireRole>
-        ),
-      },
-      {
-        path: "settings",
-        element: (
-          <RequireRole minimum="administrator" title="Settings">
-            <SettingsPage />
-          </RequireRole>
-        ),
-      },
-      { path: "sign-in-failed", element: <SignInFailedPage /> },
-      { path: "*", element: <NotFoundPage /> },
-    ],
-  },
-];
+/** What a host serving the portal adds: its own pages, and the menu they appear in. */
+export interface PortalExtension {
+  /** Extra pages, placed before the "not found" page; wrap each in RequireRole as the registry's own pages are. */
+  pages?: RouteObject[];
+  /** The sidebar; defaults to the registry's own (MENU). */
+  menu?: MenuSection[];
+}
+
+/** Every portal page, with a host's extra pages. Addresses are built with lib/paths.ts; keep the two in step. */
+export function createRoutes(extension: PortalExtension = {}): RouteObject[] {
+  return [
+    {
+      element: (
+        <AppShell title={REGISTRY_TITLE} sections={extension.menu ?? MENU}>
+          <Outlet />
+        </AppShell>
+      ),
+      children: [
+        { index: true, element: <AuthoritiesPage /> },
+        {
+          path: "authorities/:authorityId",
+          element: <AuthorityLayout />,
+          children: [
+            { index: true, element: <OverviewTab /> },
+            { path: "endpoints", element: <EndpointsTab /> },
+            { path: "semantic-model", element: <SemanticModelTab /> },
+            { path: "history", element: <HistoryTab /> },
+            { path: "description", element: <DescriptionTab /> },
+          ],
+        },
+        { path: "domains", element: <DomainsPage /> },
+        { path: "connect", element: <ConnectPage /> },
+        {
+          path: "registrations",
+          element: (
+            <RequireRole minimum="publisher" title="Registrations">
+              <RegistrationsPage />
+            </RequireRole>
+          ),
+        },
+        {
+          path: "registrations/new",
+          element: (
+            <RequireRole minimum="publisher" title="Register an authority">
+              <RegisterPage />
+            </RequireRole>
+          ),
+        },
+        {
+          path: "registrations/drafts/:draftId",
+          element: (
+            <RequireRole minimum="publisher" title="Register an authority">
+              <RegisterPage />
+            </RequireRole>
+          ),
+        },
+        {
+          path: "namespaces",
+          element: (
+            <RequireRole minimum="publisher" title="Namespaces">
+              <NamespacesPage />
+            </RequireRole>
+          ),
+        },
+        {
+          path: "reviews",
+          element: (
+            <RequireRole minimum="reviewer" title="Reviews">
+              <ReviewsPage />
+            </RequireRole>
+          ),
+        },
+        {
+          path: "reviews/:draftId",
+          element: (
+            <RequireRole minimum="reviewer" title="Review a change">
+              <ReviewPage />
+            </RequireRole>
+          ),
+        },
+        {
+          path: "access",
+          element: (
+            <RequireRole minimum="administrator" title="Access">
+              <AccessPage />
+            </RequireRole>
+          ),
+        },
+        {
+          path: "audit",
+          element: (
+            <RequireRole minimum="administrator" title="Audit log">
+              <AuditPage />
+            </RequireRole>
+          ),
+        },
+        {
+          path: "settings",
+          element: (
+            <RequireRole minimum="administrator" title="Settings">
+              <SettingsPage />
+            </RequireRole>
+          ),
+        },
+        ...(extension.pages ?? []),
+        { path: "sign-in-failed", element: <SignInFailedPage /> },
+        { path: "*", element: <NotFoundPage /> },
+      ],
+    },
+  ];
+}
+
+/** The registry's own pages. */
+export const routes: RouteObject[] = createRoutes();
