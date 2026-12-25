@@ -21,6 +21,7 @@ export { EmptyState } from "@/components/common/feedback/EmptyState";
 export { ErrorState } from "@/components/common/feedback/ErrorState";
 export { LoadingState } from "@/components/common/feedback/LoadingState";
 export { ProblemMessage } from "@/components/common/feedback/ProblemMessage";
+export { FormField, SwitchField } from "@/components/common/form/FormField";
 export { PageHeader } from "@/components/common/layout/PageHeader";
 export { RequireRole } from "@/components/common/layout/RequireRole";
 export { Section } from "@/components/common/layout/Section";
