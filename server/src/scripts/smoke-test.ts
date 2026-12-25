@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { addressUnder } from "../lib/public-address.js";
 import { runSmokeChecks, type SmokeTarget } from "../smoke/smoke-checks.js";
 
 const USAGE = `Checks a deployed registry from the outside. Read-only.
@@ -35,7 +36,7 @@ function target(argv: string[]): SmokeTarget {
   const registryUrl = url(positionals[0]!, "The registry address");
   return {
     registryUrl,
-    mcpUrl: values.mcp ? url(values.mcp, "--mcp") : new URL("/mcp", registryUrl),
+    mcpUrl: values.mcp ? url(values.mcp, "--mcp") : addressUnder(registryUrl, "mcp"),
     aliasUrls: (values.alias ?? []).map((a) => url(a, "--alias")),
     fetch: globalThis.fetch,
   };

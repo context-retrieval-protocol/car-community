@@ -1,4 +1,4 @@
-import type { ErrorRequestHandler, RequestHandler } from "express";
+import type { ErrorRequestHandler, Request, RequestHandler } from "express";
 import { BadRequestError, InternalError, NotFoundError, RegistryError } from "../errors.js";
 
 /** Errors raised by Express's own body parser carry a type and a status. */
@@ -22,7 +22,7 @@ function toRegistryError(error: unknown): RegistryError | undefined {
  * Sends every failure as application/problem+json (RFC 9457). Unexpected errors are logged and never described. With
  * sign-in on, a 401 also points to the protected resource metadata (RFC 9728), where MCP clients find the provider.
  */
-export function problemHandler(options: { resourceMetadataUrl?: string } = {}): ErrorRequestHandler {
+export function problemHandler(options: { resourceMetadataUrl?: string | ((req: Request) => string | undefined) | undefined } = {}): ErrorRequestHandler {
   return (error, req, res, _next) => {
     let known = toRegistryError(error);
     if (!known) {
@@ -31,8 +31,9 @@ export function problemHandler(options: { resourceMetadataUrl?: string } = {}): 
     }
     const headers = { ...known.headers };
     const challenge = headers["WWW-Authenticate"];
-    if (challenge && options.resourceMetadataUrl) {
-      const pointer = `resource_metadata="${options.resourceMetadataUrl}"`;
+    const metadata = typeof options.resourceMetadataUrl === "function" ? options.resourceMetadataUrl(req) : options.resourceMetadataUrl;
+    if (challenge && metadata) {
+      const pointer = `resource_metadata="${metadata}"`;
       headers["WWW-Authenticate"] = challenge === "Bearer" ? `Bearer ${pointer}` : `${challenge}, ${pointer}`;
     }
     res

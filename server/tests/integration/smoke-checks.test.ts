@@ -4,21 +4,22 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import express from "express";
 import type { Container } from "../../src/container.js";
+import { addressUnder } from "../../src/lib/public-address.js";
 import { runSmokeChecks, type SmokeTarget } from "../../src/smoke/smoke-checks.js";
 import { testDb } from "../support/database.js";
 import { resetRegistry, seedExamples, testApp, testContainer } from "../support/test-app.js";
 
 const db = testDb();
 
-/** A built portal as Vite lays it out: the page names one script and one stylesheet under /assets. */
+/** A built portal as Vite lays it out: the page names one script and one stylesheet under ./assets, relative to its base. */
 const portalDir = mkdtempSync(join(tmpdir(), "car-smoke-portal-"));
 mkdirSync(join(portalDir, "assets"));
-writeFileSync(
-  join(portalDir, "index.html"),
-  '<!doctype html><html><head><script type="module" crossorigin src="/assets/index-a1.js"></script>' +
-    '<link rel="stylesheet" crossorigin href="/assets/index-b2.css"></head><body><div id="root"></div></body></html>',
-);
+const PORTAL_PAGE =
+  '<!doctype html><html><head><script type="module" crossorigin src="./assets/index-a1.js"></script>' +
+  '<link rel="stylesheet" crossorigin href="./assets/index-b2.css"></head><body><div id="root"></div></body></html>';
+writeFileSync(join(portalDir, "index.html"), PORTAL_PAGE);
 writeFileSync(join(portalDir, "assets", "index-a1.js"), "export {};");
 writeFileSync(join(portalDir, "assets", "index-b2.css"), "body{}");
 
@@ -97,6 +98,25 @@ describe("Smoke checks against a running registry", () => {
     ]);
   });
 
+  it("pass for a registry mounted under a path, deep pages included, and find nothing at the host's root", async () => {
+    const mounted = createServer(express().use("/teams/a", testApp(container)));
+    aliases.push(mounted);
+    const host = await listen(mounted);
+    const registryUrl = addressUnder(host, "teams/a");
+    const results = await runSmokeChecks(target({ registryUrl, mcpUrl: addressUnder(registryUrl, "mcp") }));
+    expect(failures(results)).toEqual([]);
+    expect(results).toHaveLength(4);
+
+    // A deep page gets the same shell, whose base keeps its relative files under the path.
+    const deep = await fetch(addressUnder(registryUrl, "authorities/urn:car:x"), { headers: { Accept: "text/html" } });
+    expect(await deep.text()).toContain('<base href="/teams/a/" />');
+    expect((await fetch(new URL("/teams/a/assets/index-a1.js", host))).headers.get("content-type")).toContain("javascript");
+    expect((await fetch(new URL("/readyz", host))).status).toBe(404);
+    // Without a provider, sign-in sends the browser back to the portal under the path, not to the host's root.
+    const signIn = await fetch(addressUnder(registryUrl, "auth/sign-in"), { redirect: "manual" });
+    expect(signIn.headers.get("location")).toBe("/teams/a/");
+  });
+
   it("fail discovery and MCP when the registry needs sign-in, and still run every check", async () => {
     await db.settings.update({ where: { id: 1 }, data: { anonymousDiscovery: false } });
     // A registry started now reads the setting fresh (a running one would take up to five seconds).
@@ -123,7 +143,7 @@ describe("Smoke checks against a running registry", () => {
     } finally {
       writeFileSync(
         join(portalDir, "index.html"),
-        '<!doctype html><script type="module" src="/assets/index-a1.js"></script><div id="root"></div>',
+        PORTAL_PAGE,
       );
     }
   });

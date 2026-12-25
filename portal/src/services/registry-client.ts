@@ -1,12 +1,13 @@
 import createClient, { type Client } from "openapi-fetch";
 import type { paths } from "@/generated/contract";
 import { ApiError, type Problem } from "./api-error";
+import { registryBaseUrl } from "@/lib/base-path";
 
 /** The typed REST client, generated from contracts/car-openapi.yaml. */
 export type RegistryClient = Client<paths>;
 
 export interface RegistryClientOptions {
-  /** Defaults to the page's own origin: the registry service serves the portal. */
+  /** Defaults to the registry serving the page: its origin and the path it is mounted at. */
   baseUrl?: string;
   /** Replaced in tests. */
   fetch?: typeof globalThis.fetch;
@@ -14,7 +15,7 @@ export interface RegistryClientOptions {
 
 export function createRegistryClient(options: RegistryClientOptions = {}): RegistryClient {
   return createClient<paths>({
-    baseUrl: options.baseUrl ?? window.location.origin,
+    baseUrl: options.baseUrl ?? registryBaseUrl(),
     headers: { accept: "application/json" },
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });

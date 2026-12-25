@@ -8,7 +8,7 @@ The registry reads its configuration from environment variables when it starts. 
 | `DATABASE_MIGRATION_URL` | none | PostgreSQL connection as the database owner. Needed only to run migrations. |
 | `DATABASE_POOL_MAX` | `10` | Connections the service keeps open |
 | `PORT` | `8480` | HTTP port |
-| `PUBLIC_URL` | `http://localhost:8480` | Address the registry is reached at, used in links it returns |
+| `PUBLIC_URL` | `http://localhost:8480` | Address the registry is reached at, used in links it returns. It may carry a path (`https://example.org/registry`): see [Under a path](deployment.md#under-a-path) |
 | `REGISTRY_ID` | `PUBLIC_URL` | The registry's identifier, a URI: the `sourceRegistry` of every answer it gives (CAR 13.9) |
 | `TRUST_PROXY` | `0` | Number of reverse proxies in front of the registry, so caller addresses are read correctly |
 | `MCP_HOST` | none | A hostname that serves MCP at its root as well as at `/mcp`, for example `mcp.contextauthorityregistry.com` |
@@ -32,7 +32,7 @@ Sign-in is off until `OIDC_ISSUER` is set: every caller is then anonymous, and o
 | `OIDC_CLIENT_ID` | none | The portal's client at the provider. Required with `OIDC_ISSUER`. |
 | `OIDC_CLIENT_SECRET` | none | Only for a confidential client. A public client signs in with PKCE alone. |
 | `OIDC_SCOPES` | `openid profile email` | Scopes the portal asks for. Add the provider's groups scope if it sends groups only when asked. |
-| `OIDC_GROUPS_CLAIM` | `groups` | The claim that lists a person's or agent's groups. A dotted path reads a nested claim (`realm_access.roles`). |
+| `OIDC_GROUPS_CLAIM` | `groups` | The claim that lists a person's or agent's groups. A dotted path reads a nested claim (`realm_access.roles`); several claims, comma-separated (`groups,roles`), are read together, so a provider's roles map like groups. |
 | `OIDC_AUDIENCE` | `PUBLIC_URL` | The audience agents' access tokens must name. Tokens for any other audience are refused. |
 | `SESSION_TTL_HOURS` | `8` | How long a portal session lasts before the person signs in again (1 to 168) |
 | `INITIAL_ADMINISTRATOR_GROUP` | none | A group given the administrator role at start while no group holds it, so the first administrator can sign in and assign the rest |

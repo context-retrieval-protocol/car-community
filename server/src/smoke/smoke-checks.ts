@@ -1,6 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Contracts } from "../lib/contracts.js";
 import { MCP_PROTOCOL_VERSIONS } from "../mcp/registry-mcp-server.js";
+import { addressUnder } from "../lib/public-address.js";
 
 /**
  * Checks that a deployed registry works from the outside, as its users reach it: the portal loads, REST discovery
@@ -54,7 +55,7 @@ async function getExpecting(target: SmokeTarget, url: URL, status: number, init:
 const ready: SmokeCheck = {
   name: () => "The registry is ready",
   async run(target) {
-    await getExpecting(target, new URL("/readyz", target.registryUrl), 200);
+    await getExpecting(target, addressUnder(target.registryUrl, "readyz"), 200);
   },
 };
 
@@ -62,12 +63,15 @@ const ready: SmokeCheck = {
 const portal: SmokeCheck = {
   name: () => "The portal loads",
   async run(target) {
-    const page = new URL("/", target.registryUrl);
+    const page = addressUnder(target.registryUrl, "");
     const res = await getExpecting(target, page, 200, { headers: { Accept: "text/html" } });
     expect(res.headers.get("content-type")?.startsWith("text/html"), `${page.href} is not an HTML page`);
     const html = await res.text();
     expect(html.includes('<div id="root"'), `${page.href} is not the portal's page`);
-    const assets = [...html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"/g)].map((m) => new URL(m[1]!, page));
+    // The page's own addresses are relative to its <base href> when it has one: a registry served under a path.
+    const baseHref = /<base[^>]*\shref="([^"]+)"/.exec(html)?.[1];
+    const relativeTo = baseHref ? new URL(baseHref, page) : page;
+    const assets = [...html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"/g)].map((m) => new URL(m[1]!, relativeTo));
     const own = assets.filter((a) => a.origin === target.registryUrl.origin && /\.(js|css)$/.test(a.pathname));
     expect(own.length > 0, `${page.href} names no scripts or stylesheets`);
     // A missing file must not pass as the portal's page, which the registry serves for addresses that accept HTML.
@@ -84,7 +88,7 @@ const portal: SmokeCheck = {
 const discovery: SmokeCheck = {
   name: () => "REST discovery answers",
   async run(target) {
-    const res = await getExpecting(target, new URL("/v1/authorities?limit=1", target.registryUrl), 200, { headers: { Accept: "application/json" } });
+    const res = await getExpecting(target, addressUnder(target.registryUrl, "v1/authorities?limit=1"), 200, { headers: { Accept: "application/json" } });
     const check = Contracts.instance().responseValidator("listAuthorities", 200)(await res.json());
     expect(check.ok, `the listing does not match the contract: ${check.ok ? "" : JSON.stringify(check.issues)}`);
   },
@@ -126,7 +130,7 @@ function redirects(alias: URL): SmokeCheck {
       const probe = new URL("/authorities?q=smoke", alias);
       const res = await get(target, probe, { redirect: "manual" });
       expect(res.status === 301 || res.status === 308, `${probe.href} answered ${res.status}, expected a permanent redirect`);
-      const wanted = new URL("/authorities?q=smoke", target.registryUrl).href;
+      const wanted = addressUnder(target.registryUrl, "authorities?q=smoke").href;
       expect(res.headers.get("location") === wanted, `${probe.href} redirects to ${res.headers.get("location")}, expected ${wanted}`);
     },
   };
