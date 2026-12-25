@@ -7,7 +7,7 @@
  * Tailwind finds the classes on both.
  */
 
-export { mountPortal } from "./portal";
+export { mountPortal, PortalProviders } from "./portal";
 export { createRoutes, type PortalExtension } from "@/app/routes";
 export { MENU, REGISTRY_TITLE, type MenuItem, type MenuSection } from "@/app/menu";
 

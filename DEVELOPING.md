@@ -171,6 +171,7 @@ A program that serves the registry and adds pages of its own builds its own bund
 
 - `mountPortal({ pages, menu })` renders the portal with the host's pages (React Router route objects, placed before the not-found page) and its menu (`MENU` with the host's entries added). `src/main.tsx` is `mountPortal()` and nothing else; keep it that way.
 - Host pages are built from the parts the library exports (page header, tables, dialogs, forms, states, `RequireRole`, `useSession`), so they look and behave as the registry's own. Wrap each in `RequireRole` and give its menu entry a `minimumRole`.
+- `PortalProviders` is what every page needs around it (the registry and session services and the query cache). The host's page tests wrap `createRoutes(...)` in it with a fake `fetch`, as the portal's own tests do.
 - `hostRequest(path, { method, body })` calls the host's own API under the registry's address with the portal's session, and throws an `ApiError` with the problem it answers, as the registry client does.
 - The host brings its stylesheet: it imports `@car-community/portal/index.css` and adds an `@source` for its own pages, so Tailwind finds the classes on both. Its Vite configuration maps `@` to the portal's `src`, as the portal's own does.
 

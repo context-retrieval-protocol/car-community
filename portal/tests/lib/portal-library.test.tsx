@@ -1,7 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { KeyRound } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, createRoutes, hostRequest, MENU, type MenuSection, PageHeader, RequireRole } from "@/library";
+import { ApiError, createRoutes, hostRequest, MENU, type MenuSection, PageHeader, PortalProviders, RequireRole } from "@/library";
 import { FakeRegistry } from "../support/fake-registry";
 import { renderRoute } from "../support/render";
 
@@ -48,6 +50,19 @@ describe("The portal as a library (a host's extra pages)", () => {
   it("still answers not found for an address no page has, and keeps the registry's own pages", async () => {
     renderRoute("/no-such-page", new FakeRegistry(), hostRoutes);
     expect(await screen.findByRole("heading", { level: 1, name: /not found/i })).toBeInTheDocument();
+  });
+
+  it("gives a host's own tests the portal's services over a fake registry, through PortalProviders", async () => {
+    const registry = new FakeRegistry().signedInAs("administrator");
+    const router = createMemoryRouter(hostRoutes, { initialEntries: ["/api-clients"] });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <PortalProviders fetch={registry.fetch} baseUrl="http://registry.test" queryClient={queryClient}>
+        <RouterProvider router={router} />
+      </PortalProviders>,
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "API clients" })).toBeInTheDocument();
+    expect(registry.requestsTo(/^\/auth\/session$/).length).toBeGreaterThan(0);
   });
 
   it("leaves the registry's own portal without the host's page", async () => {
