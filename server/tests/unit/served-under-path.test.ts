@@ -95,8 +95,8 @@ describe("Sign-in under a path", () => {
     const { provider, signIn } = service();
     await signIn.start("/authorities");
     expect(provider.started?.redirectUri).toBe("https://host/t/acme/auth/callback");
-    expect(signIn.pageUrl("/authorities?q=1")).toBe("https://host/t/acme/authorities?q=1");
-    expect(signIn.pageUrl("sign-in-failed")).toBe("https://host/t/acme/sign-in-failed");
+    expect(signIn.pagePath("/authorities?q=1")).toBe("/t/acme/authorities?q=1");
+    expect(signIn.pagePath("sign-in-failed")).toBe("/t/acme/sign-in-failed");
     expect((await signIn.end(undefined))?.searchParams.get("to")).toBe("https://host/t/acme/");
   });
 

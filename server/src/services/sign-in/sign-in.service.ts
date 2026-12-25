@@ -94,9 +94,10 @@ export class SignInService implements SessionLookup {
     return this.sessions.pruneExpired(this.now());
   }
 
-  /** A portal page, by its path inside the portal (/authorities/x), as a full address under PUBLIC_URL's path. */
-  pageUrl(path: string): string {
-    return addressUnder(this.settings.publicUrl, path).href;
+  /** A portal page, by its path inside the portal (/authorities/x), as a path from the host's root: under PUBLIC_URL's path. */
+  pagePath(path: string): string {
+    const address = addressUnder(this.settings.publicUrl, path);
+    return address.pathname + address.search;
   }
 
   private get redirectUri(): string {

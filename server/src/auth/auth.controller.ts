@@ -72,9 +72,9 @@ export class AuthController {
       req.context.log.warn({ err }, "Sign-in refused by the identity provider");
       done = undefined;
     }
-    if (!done) return res.redirect(302, signIn.pageUrl("sign-in-failed"));
+    if (!done) return res.redirect(302, signIn.pagePath("sign-in-failed"));
     this.cookie.set(res, done.token, signIn.sessionMaxAgeMs);
-    res.redirect(302, signIn.pageUrl(done.returnTo));
+    res.redirect(302, signIn.pagePath(done.returnTo));
   });
 
   end = this.handle(async (req, res) => {
