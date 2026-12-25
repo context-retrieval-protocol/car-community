@@ -11,3 +11,4 @@ export { Caller, type CallerIdentity, type Reach, ROLE_SCOPES, type Role } from 
 export { createSignIn, type SignIn, type SignInOptions } from "./auth/sign-in.js";
 export { type Claims } from "./lib/auth/identity.js";
 export { addressUnder } from "./lib/public-address.js";
+export { ForbiddenError, UnauthorizedError } from "./lib/errors.js";
