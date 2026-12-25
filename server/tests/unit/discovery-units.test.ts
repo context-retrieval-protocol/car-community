@@ -51,6 +51,41 @@ describe("Visibility.canSee (F17)", () => {
     expect(Visibility.seesSettings(Visibility.scopeOf(signedIn("publisher", { namespaces: ["acme.example"] })), thing("public"))).toBe(true);
     expect(Visibility.seesSettings(Visibility.scopeOf(signedIn("administrator")), thing("public"))).toBe(true);
   });
+
+  describe("within a reach", () => {
+    const authority = (over: Partial<VisibleThing> = {}): VisibleThing => ({
+      authorityId: "urn:car:acme.example:security",
+      namespace: "acme.example",
+      visibilityLevel: "public",
+      visibilityGroups: [],
+      cad: { domains: [{ id: "urn:car:domain:security" }] },
+      ...over,
+    });
+    const within = (namespaces: string[], domains: string[], authorities: string[], caller = signedIn("administrator")) => caller.within({ namespaces, domains, authorities });
+
+    it("sees an authority by its namespace, a domain of its CAD, or its identifier, and nothing else", () => {
+      expect(see(within(["acme.example"], [], []), authority())).toBe(true);
+      expect(see(within([], ["urn:car:domain:security"], []), authority())).toBe(true);
+      expect(see(within([], [], ["urn:car:acme.example:security"]), authority())).toBe(true);
+      expect(see(within(["globex.example"], ["urn:car:domain:data"], ["urn:car:acme.example:architecture"]), authority())).toBe(false);
+      expect(see(within([], [], []), authority())).toBe(false);
+    });
+
+    it("is checked before the role and the authority's own visibility", () => {
+      expect(see(within(["globex.example"], [], [], signedIn("reviewer")), authority())).toBe(false);
+      expect(see(within(["acme.example"], [], [], signedIn("reader")), authority({ visibilityLevel: "groups", visibilityGroups: ["architects"] }))).toBe(false);
+    });
+
+    it("keeps out a thing that does not say its identifier or domains", () => {
+      expect(see(within([], [], ["urn:car:acme.example:security"]), { namespace: "acme.example", visibilityLevel: "public", visibilityGroups: [] })).toBe(false);
+      expect(see(within([], ["urn:car:domain:security"], []), authority({ cad: { domains: "urn:car:domain:security" } }))).toBe(false);
+    });
+
+    it("shows the visibility setting only within the namespaces of the reach", () => {
+      expect(Visibility.seesSettings(Visibility.scopeOf(within([], [], ["urn:car:acme.example:security"])), authority())).toBe(false);
+      expect(Visibility.seesSettings(Visibility.scopeOf(within(["acme.example"], [], [])), authority())).toBe(true);
+    });
+  });
 });
 
 describe("SettingsService", () => {

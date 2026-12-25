@@ -11,7 +11,7 @@ import { loadConfig } from "../../src/config/config.js";
 import { createContainer, type Container } from "../../src/container.js";
 import type { PrismaClient } from "../../src/generated/prisma/client.js";
 import type { Authenticator } from "../../src/lib/auth/authenticator.js";
-import { Caller, type Role } from "../../src/lib/caller.js";
+import { Caller, type Reach, type Role } from "../../src/lib/caller.js";
 import { Contracts } from "../../src/lib/contracts.js";
 import type { SeedAuthority, SeedDomain } from "../../src/services/seed/seed-import.service.js";
 import type { Mailer, MailMessage } from "../../src/lib/mail/mailer.js";
@@ -26,6 +26,8 @@ export interface TestCaller {
   name?: string;
   groups?: string[];
   namespaces?: string[];
+  /** Limits the caller as a host's API client is limited (Caller.within). */
+  reach?: Partial<Reach>;
 }
 
 export function as(caller: TestCaller): string {
@@ -39,7 +41,8 @@ class HeaderAuthenticator implements Authenticator {
     if (!header) return Caller.anonymous();
     const c = JSON.parse(header) as TestCaller;
     const identity = { subject: c.subject ?? `test-${c.role ?? "member"}`, groups: c.groups ?? [], ...(c.name ? { name: c.name } : {}) };
-    return Caller.signedIn(identity, c.role ? [c.role] : [], c.namespaces ?? []);
+    const caller = Caller.signedIn(identity, c.role ? [c.role] : [], c.namespaces ?? []);
+    return c.reach ? caller.within({ namespaces: [], domains: [], authorities: [], ...c.reach }) : caller;
   }
 }
 

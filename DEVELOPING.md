@@ -137,9 +137,11 @@ The server is also a library: `@car-community/server` exports what a program nee
 | `startWorker({ config?, container? })` | Runs the job worker alone, as `node dist/worker.js` does |
 | `createContainer(config, options)`, `createApp(container)` | The composition root and the HTTP application, to compose them differently |
 | `loadConfig(env)` and the `Config` type | The configuration, read and checked as the service reads it |
-| `Caller`, `Authenticator`, `Role` | What an authenticator passed as a container option implements and returns |
+| `Caller`, `Authenticator`, `Role`, `ROLE_SCOPES` | What an authenticator passed as a container option implements and returns, and the OAuth scope that carries each role |
+| `Caller.within(reach)`, `Reach` | Limits a caller to some authorities: those under the reach's namespaces, in its domains (by the current version) or named. Discovery, reading, the MCP tools, publishing, review, the drafts and namespaces lists all keep within it, whatever the caller's role; a reach with nothing in it reaches nothing. A host that issues its own API clients sets one on each client's caller |
 | `createSignIn(options, db, roles)` | Sign-in with one OpenID Connect provider: session service, cookie, authenticator, `/auth` router and resource metadata address, as the container builds from the configuration. A program serving several registries from one process builds one per registry; `onSessionStarted` tells it about each new session |
 | `addressUnder(publicUrl, path)` | An address under the public address's path, as the registry builds its own |
+| `UnauthorizedError`, `ForbiddenError` | What an authenticator throws to refuse a request: 401 with the RFC 6750 challenge, or 403, answered as the registry's own refusals are |
 
 `container` takes the same options as `createContainer` (`authenticator`, `probes`, `txtResolver`, `endpointProbe`, `mailer`, `db`), so a program replaces a part without copying the code that wires it. `@car-community/server/telemetry` is the OpenTelemetry setup to load with `node --import` before anything else. `src/main.ts` and `src/worker.ts` are only these calls plus signal handling; keep it that way, so the library and the service never drift apart.
 
@@ -162,6 +164,18 @@ The portal is a Vite single-page app that the registry service serves from `/`, 
 - Build pages from `components/common` and `components/registry`. A part used by two pages moves there; nothing is copied. `components/ui` holds shadcn/ui parts: add one with `npx shadcn@latest add <name>` in `portal/`, then fit it to the Components board and make its imports use `@/lib/utils`.
 - Colours, the type scale and the phone breakpoint come from the Components board and are set once in `src/index.css`. Status is always a word with a dot.
 - Every common component has a test in `tests/components`; every page has tests over a fake registry in `tests/pages` (`tests/support/fake-registry.ts`), built from contract-typed fixtures.
+
+### The portal as a library
+
+A program that serves the registry and adds pages of its own builds its own bundle from `@car-community/portal`, whose only public surface is `src/library.ts`:
+
+- `mountPortal({ pages, menu })` renders the portal with the host's pages (React Router route objects, placed before the not-found page) and its menu (`MENU` with the host's entries added). `src/main.tsx` is `mountPortal()` and nothing else; keep it that way.
+- Host pages are built from the parts the library exports (page header, tables, dialogs, forms, states, `RequireRole`, `useSession`), so they look and behave as the registry's own. Wrap each in `RequireRole` and give its menu entry a `minimumRole`.
+- `PortalProviders` is what every page needs around it (the registry and session services and the query cache). The host's page tests wrap `createRoutes(...)` in it with a fake `fetch`, as the portal's own tests do.
+- `hostRequest(path, { method, body })` calls the host's own API under the registry's address with the portal's session, and throws an `ApiError` with the problem it answers, as the registry client does.
+- The host brings its stylesheet: it imports `@car-community/portal/index.css` and adds an `@source` for its own pages, so Tailwind finds the classes on both. Its Vite configuration maps `@` to the portal's `src`, as the portal's own does.
+
+A change to anything `src/library.ts` exports is a change to that surface: keep `tests/lib/portal-library.test.tsx` passing.
 
 ## Contracts
 

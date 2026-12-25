@@ -9,7 +9,8 @@ export const EDITABLE: DraftState[] = ["draft", "returned"];
 export const DraftAccess = {
   /** The draft, if the caller may work on it; one it may not see is not found (F17). Reviewers see every draft. */
   visible(ctx: RequestContext, row: DraftRow | undefined): DraftRow {
-    if (!row || !(ctx.caller.hasRole("reviewer") || ctx.caller.mayPublishUnder(namespaceOf(row.authorityId)))) {
+    const namespace = row ? namespaceOf(row.authorityId) : "";
+    if (!row || !(ctx.caller.mayReviewUnder(namespace) || ctx.caller.mayPublishUnder(namespace))) {
       throw new NotFoundError("No draft has this id.");
     }
     return row;

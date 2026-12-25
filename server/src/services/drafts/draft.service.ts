@@ -36,7 +36,7 @@ export class DraftService extends BaseService {
   }
 
   async list(ctx: RequestContext, query: PageRequest & { state?: DraftState; authorityId?: string }): Promise<DraftPage> {
-    const namespaces = ctx.caller.hasRole("reviewer") ? undefined : ctx.caller.publisherNamespaces;
+    const namespaces = ctx.caller.listedNamespaces();
     const states = query.state ? [query.state] : [];
     const filter = { namespaces, states, ...(query.authorityId ? { authorityId: query.authorityId } : {}) };
     const queryKey = Cursor.queryKey({ drafts: namespaces ?? "all", states, authorityId: query.authorityId ?? null });

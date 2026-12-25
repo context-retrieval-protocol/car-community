@@ -24,6 +24,12 @@ const callers: [string, Caller][] = [
   ["publisher of globex.example", signedIn("publisher", { namespaces: ["globex.example"] })],
   ["reviewer", signedIn("reviewer")],
   ["administrator", signedIn("administrator")],
+  // A host's API clients: a reach limits them, whatever their role and the authority's visibility.
+  ["reader within globex.example", signedIn("reader").within({ namespaces: ["globex.example"], domains: [], authorities: [] })],
+  ["reviewer within the security domain", signedIn("reviewer").within({ namespaces: [], domains: ["urn:car:domain:security"], authorities: [] })],
+  ["administrator within one named authority", signedIn("administrator").within({ namespaces: [], domains: [], authorities: ["urn:car:globex.example:payments"] })],
+  ["reader in payments-engineering within payments and acme", signedIn("reader", { groups: ["payments-engineering"] }).within({ namespaces: ["acme.example"], domains: ["urn:car:domain:payments"], authorities: [] })],
+  ["reviewer within nothing", signedIn("reviewer").within({ namespaces: [], domains: [], authorities: [] })],
 ];
 
 describe("Visibility: the SQL filter and the in-code rule agree", () => {

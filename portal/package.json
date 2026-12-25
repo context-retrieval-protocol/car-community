@@ -4,6 +4,10 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
+  "exports": {
+    ".": "./src/library.ts",
+    "./index.css": "./src/index.css"
+  },
   "scripts": {
     "contract:generate": "node ../scripts/bundle-contracts.mjs src/generated/car-openapi.bundled.json && openapi-typescript src/generated/car-openapi.bundled.json -o src/generated/contract.ts",
     "dev": "npm run contract:generate && vite",

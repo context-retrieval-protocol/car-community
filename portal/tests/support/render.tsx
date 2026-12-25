@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, type RouteObject, RouterProvider } from "react-router";
 import { AppProviders } from "@/app/AppProviders";
 import { routes } from "@/app/routes";
 import { createRegistryClient } from "@/services/registry-client";
@@ -22,9 +22,9 @@ function providers(registry: FakeRegistry, children: ReactNode) {
   );
 }
 
-/** Opens the whole portal at an address, over a fake registry. */
-export function renderRoute(path: string, registry = new FakeRegistry()) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
+/** Opens the whole portal at an address, over a fake registry; a host's portal passes its own routes. */
+export function renderRoute(path: string, registry = new FakeRegistry(), portalRoutes: RouteObject[] = routes) {
+  const router = createMemoryRouter(portalRoutes, { initialEntries: [path] });
   const view = render(providers(registry, <RouterProvider router={router} />));
   return { ...view, router, registry };
 }

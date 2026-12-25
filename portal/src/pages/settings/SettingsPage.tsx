@@ -1,7 +1,8 @@
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { ErrorState } from "@/components/common/feedback/ErrorState";
 import { LoadingState } from "@/components/common/feedback/LoadingState";
 import { ProblemMessage } from "@/components/common/feedback/ProblemMessage";
+import { FormField as TextField, SwitchField as Switch } from "@/components/common/form/FormField";
 import { PageHeader } from "@/components/common/layout/PageHeader";
 import { Section } from "@/components/common/layout/Section";
 import { Button } from "@/components/ui/button";
@@ -10,40 +11,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useSaveSettings, useSettings } from "@/hooks/use-registry";
 import type { Settings } from "@/services/registry.service";
-
-function TextField({ label, hint, children }: { label: string; hint?: string; children: (props: { id: string; "aria-describedby"?: string }) => ReactNode }) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="font-medium">
-        {label}
-      </label>
-      {children({ id, ...(hint ? { "aria-describedby": `${id}-hint` } : {}) })}
-      {hint && (
-        <span id={`${id}-hint`} className="text-[13px] leading-[18px] text-muted-foreground">
-          {hint}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  const id = useId();
-  return (
-    <div className="flex gap-3">
-      <input id={id} type="checkbox" className="mt-0.5 size-4 accent-primary" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby={`${id}-hint`} />
-      <div className="flex flex-col">
-        <label htmlFor={id} className="font-medium">
-          {label}
-        </label>
-        <span id={`${id}-hint`} className="text-[13px] leading-[18px] text-muted-foreground">
-          {hint}
-        </span>
-      </div>
-    </div>
-  );
-}
 
 /** Settings (the Settings board): the registry's name and its policies (F26), for administrators. */
 export function SettingsPage() {
