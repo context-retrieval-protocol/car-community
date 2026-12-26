@@ -3,6 +3,10 @@
  * their own configuration and container options, or compose its parts. Importing this module starts nothing.
  */
 export { createApp } from "./app.js";
+export { createDiscoveryApp } from "./discovery-app.js";
+export { type AuthoritySearchSource, AuthorityService, type DiscoveryQuery } from "./services/authorities/authority.service.js";
+export { type AuthorityPage } from "./lib/contract-types.js";
+export { type RequestContext } from "./lib/request-context.js";
 export { type Config, loadConfig } from "./config/config.js";
 export { type Container, type ContainerOptions, createContainer } from "./container.js";
 export { type RunningRegistry, type RunningWorker, type StartOptions, startRegistry, startWorker } from "./start.js";

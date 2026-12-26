@@ -30,6 +30,10 @@ const callers: [string, Caller][] = [
   ["administrator within one named authority", signedIn("administrator").within({ namespaces: [], domains: [], authorities: ["urn:car:globex.example:payments"] })],
   ["reader in payments-engineering within payments and acme", signedIn("reader", { groups: ["payments-engineering"] }).within({ namespaces: ["acme.example"], domains: ["urn:car:domain:payments"], authorities: [] })],
   ["reviewer within nothing", signedIn("reviewer").within({ namespaces: [], domains: [], authorities: [] })],
+  // Authorities a host lets everyone find: seen whatever the reach, the role or their own visibility.
+  ["anonymous within nothing, seeing a group-only authority", CallerClass.anonymous().within({ namespaces: [], domains: [], authorities: [] }).alsoSeeing(["urn:car:globex.example:payments"])],
+  ["reader seeing a group-only and a signed-in authority", signedIn("reader").alsoSeeing(["urn:car:globex.example:payments", "urn:car:acme.example:platform-security"])],
+  ["reader within the security domain, seeing a group-only authority", signedIn("reader").within({ namespaces: [], domains: ["urn:car:domain:security"], authorities: [] }).alsoSeeing(["urn:car:globex.example:payments"])],
 ];
 
 describe("Visibility: the SQL filter and the in-code rule agree", () => {

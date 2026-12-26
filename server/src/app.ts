@@ -22,6 +22,45 @@ const BODY_LIMIT = "300kb";
 export function createApp(container: Container): Express {
   const { config } = container;
   const app = express();
+  // Who is calling, then whether they are over their limit (N8), for every request to REST, MCP or portal sign-in.
+  const isApi = (req: express.Request) =>
+    req.path.startsWith("/v1/") ||
+    req.path === "/v1" ||
+    req.path === "/mcp" ||
+    req.path.startsWith("/auth/") ||
+    (config.MCP_HOST !== undefined && req.hostname === config.MCP_HOST);
+  apiFront(app, container, isApi);
+
+  app.use(healthRouter(container.health));
+  app.use(container.authRouter);
+  for (const router of container.v1Routers) app.use(router.router);
+  app.use(container.mcpRouter);
+  app.use("/v1", notFoundHandler());
+
+  const portal = resolve(config.PORTAL_DIST);
+  if (existsSync(resolve(portal, "index.html"))) {
+    app.use(express.static(portal, { index: false, maxAge: "1h" }));
+    // Portal pages are client-side routes: every other GET for a page answers with the portal's shell, which names
+    // where the registry is served from, so the portal's files, links and API calls stay there.
+    app.get(/^\/(?!v1\/|mcp|healthz|readyz|auth\/|\.well-known\/).*/, (req, res, next) => {
+      if (!req.accepts("html")) return next();
+      readFile(resolve(portal, "index.html"), "utf8").then((shell) => {
+        res.set("Cache-Control", "no-cache").type("html").send(withBase(shell, basePathOf(res)));
+      }, next);
+    });
+  }
+
+  app.use(notFoundHandler());
+  app.use(problemHandler({ resourceMetadataUrl: container.resourceMetadataUrl }));
+  return app;
+}
+
+/**
+ * What every request passes first: security headers, CORS, the request's context and log line, the address it is
+ * served under, and, for API requests, who is calling and their rate limit; then the JSON body.
+ */
+export function apiFront(app: Express, container: Container, isApi: (req: express.Request) => boolean): void {
+  const { config } = container;
   app.disable("x-powered-by");
   app.set("trust proxy", config.TRUST_PROXY);
 
@@ -47,39 +86,9 @@ export function createApp(container: Container): Express {
       },
     }),
   );
-  // Who is calling, then whether they are over their limit (N8), for every request to REST, MCP or portal sign-in.
-  const isApi = (req: express.Request) =>
-    req.path.startsWith("/v1/") ||
-    req.path === "/v1" ||
-    req.path === "/mcp" ||
-    req.path.startsWith("/auth/") ||
-    (config.MCP_HOST !== undefined && req.hostname === config.MCP_HOST);
   const forApi = (handler: RequestHandler): RequestHandler => (req, res, next) => (isApi(req) ? handler(req, res, next) : next());
   app.use(forApi(authenticate(container.authenticator)), forApi(rateLimit(container.rateLimiter)));
   app.use(express.json({ limit: BODY_LIMIT, type: ["application/json", "application/*+json"] }));
-
-  app.use(healthRouter(container.health));
-  app.use(container.authRouter);
-  for (const router of container.v1Routers) app.use(router.router);
-  app.use(container.mcpRouter);
-  app.use("/v1", notFoundHandler());
-
-  const portal = resolve(config.PORTAL_DIST);
-  if (existsSync(resolve(portal, "index.html"))) {
-    app.use(express.static(portal, { index: false, maxAge: "1h" }));
-    // Portal pages are client-side routes: every other GET for a page answers with the portal's shell, which names
-    // where the registry is served from, so the portal's files, links and API calls stay there.
-    app.get(/^\/(?!v1\/|mcp|healthz|readyz|auth\/|\.well-known\/).*/, (req, res, next) => {
-      if (!req.accepts("html")) return next();
-      readFile(resolve(portal, "index.html"), "utf8").then((shell) => {
-        res.set("Cache-Control", "no-cache").type("html").send(withBase(shell, basePathOf(res)));
-      }, next);
-    });
-  }
-
-  app.use(notFoundHandler());
-  app.use(problemHandler({ resourceMetadataUrl: container.resourceMetadataUrl }));
-  return app;
 }
 
 /** The portal's shell with a <base href> for the path it is served under; the portal's addresses are relative to it. */

@@ -9,6 +9,7 @@
 
 export { mountPortal, PortalProviders } from "./portal";
 export { createRoutes, type PortalExtension } from "@/app/routes";
+export type { HiddenSetting } from "@/pages/settings/SettingsPage";
 export { MENU, REGISTRY_TITLE, type MenuItem, type MenuSection } from "@/app/menu";
 
 export { CodeBlock } from "@/components/common/content/CodeBlock";

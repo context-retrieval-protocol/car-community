@@ -74,6 +74,21 @@ describe("Caller within a reach (a host's API client)", () => {
     expect(signedIn("publisher", { namespaces: ["acme.example", "globex.example"] }).listedNamespaces()).toEqual(["acme.example", "globex.example"]);
   });
 
+  it("keeps what it also sees through a reach and a capped role, and adds to it", () => {
+    const sees = signedIn("reviewer").alsoSeeing(["urn:car:a.example:one"]);
+    expect(sees.within({ namespaces: [], domains: [], authorities: [] }).alwaysSees).toEqual(["urn:car:a.example:one"]);
+    expect(sees.limitedTo("reader").alwaysSees).toEqual(["urn:car:a.example:one"]);
+    expect(sees.alsoSeeing(["urn:car:a.example:one", "urn:car:a.example:two"]).alwaysSees).toEqual(["urn:car:a.example:one", "urn:car:a.example:two"]);
+    expect(signedIn("reader").alwaysSees).toBeUndefined();
+  });
+
+  it("gains no right to publish or review from what it also sees", () => {
+    const sees = signedIn("reader").within({ namespaces: [], domains: [], authorities: [] }).alsoSeeing(["urn:car:acme.example:security"]);
+    expect(sees.mayPublishUnder("acme.example")).toBe(false);
+    expect(sees.mayReviewUnder("acme.example")).toBe(false);
+    expect(sees.listedNamespaces()).toEqual([]);
+  });
+
   it("is a copy: changing the given lists later changes nothing", () => {
     const namespaces = ["acme.example"];
     const within = signedIn("reader").within({ namespaces, domains: [], authorities: [] });

@@ -86,6 +86,24 @@ describe("Visibility.canSee (F17)", () => {
       expect(Visibility.seesSettings(Visibility.scopeOf(within(["acme.example"], [], [])), authority())).toBe(true);
     });
   });
+
+  describe("seen whatever the level (alsoSeeing)", () => {
+    const groupOnly: VisibleThing = { authorityId: "urn:car:globex.example:payments", namespace: "globex.example", visibilityLevel: "groups", visibilityGroups: ["payments-engineering"] };
+    const nothing = { namespaces: [], domains: [], authorities: [] };
+
+    it("is seen by anyone given it: anonymous, outside every reach, outside the groups", () => {
+      expect(see(Caller.anonymous().alsoSeeing([groupOnly.authorityId!]), groupOnly)).toBe(true);
+      expect(see(Caller.anonymous().within(nothing).alsoSeeing([groupOnly.authorityId!]), groupOnly)).toBe(true);
+      expect(see(signedIn("reader").alsoSeeing([groupOnly.authorityId!]), groupOnly)).toBe(true);
+    });
+
+    it("gives nothing else: other authorities keep their rules, and the setting stays hidden", () => {
+      const other: VisibleThing = { ...groupOnly, authorityId: "urn:car:globex.example:other" };
+      expect(see(Caller.anonymous().within(nothing).alsoSeeing([groupOnly.authorityId!]), other)).toBe(false);
+      expect(see(Caller.anonymous().alsoSeeing([groupOnly.authorityId!]), { namespace: "globex.example", visibilityLevel: "groups", visibilityGroups: [] })).toBe(false);
+      expect(Visibility.seesSettings(Visibility.scopeOf(signedIn("reader").within(nothing).alsoSeeing([groupOnly.authorityId!])), groupOnly)).toBe(false);
+    });
+  });
 });
 
 describe("SettingsService", () => {

@@ -31,6 +31,9 @@ const DEFAULT_REGISTRATION: RegistrationStatus[] = ["active", "deprecated"];
 const VERSION = /^[1-9][0-9]*$/;
 
 /** A search in the specification's terms (CAR 13.9.1); REST and MCP both reduce to it. */
+/** What finds authorities: the registry's own AuthorityService, or a host's search across registries. */
+export type AuthoritySearchSource = Pick<AuthorityService, "list">;
+
 export interface DiscoveryQuery {
   textQuery?: string;
   authorityIds?: string[];

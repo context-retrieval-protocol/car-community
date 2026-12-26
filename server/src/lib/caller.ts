@@ -56,13 +56,25 @@ export class Caller {
     readonly publisherNamespaces: readonly string[],
     /** The authorities this caller is limited to; undefined for no limit. */
     readonly reach?: Reach,
+    /** Authorities this caller sees whatever its reach, its role or their visibility level; undefined for none. */
+    readonly alwaysSees?: readonly string[],
   ) {}
 
   /** The same caller limited to a reach. Publishing, review and every read keep within it. */
   within(reach: Reach): Caller {
     const copy = (list: readonly string[]) => Object.freeze([...new Set(list)]);
     const frozen: Reach = Object.freeze({ namespaces: copy(reach.namespaces), domains: copy(reach.domains), authorities: copy(reach.authorities) });
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, frozen);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, frozen, this.alwaysSees);
+  }
+
+  /**
+   * The same caller also seeing these authorities, whatever its reach, its role or their visibility level: a host
+   * that lets some authorities be found by everyone sets it. Seeing is all it gives: publishing, review and the
+   * authority's settings keep to the caller's role and reach.
+   */
+  alsoSeeing(authorityIds: readonly string[]): Caller {
+    const sees = Object.freeze([...new Set([...(this.alwaysSees ?? []), ...authorityIds])]);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, sees);
   }
 
   /**
@@ -139,7 +151,7 @@ export class Caller {
     if (maximum && best && RANK[best] > RANK[maximum]) roles.push(maximum);
     const capped = new Set(roles);
     const namespaces = maximum && RANK[maximum] >= RANK.publisher ? this.publisherNamespaces : [];
-    return new Caller(this.identity, capped, namespaces, this.reach);
+    return new Caller(this.identity, capped, namespaces, this.reach, this.alwaysSees);
   }
 
   /** Publishing under a namespace needs the right to it and, for a caller with a reach, that namespace in the reach. */

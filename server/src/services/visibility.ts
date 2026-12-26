@@ -6,7 +6,8 @@ import type { Caller, Reach } from "../lib/caller.js";
  * told "not found", exactly as for an authority that does not exist.
  *
  * A caller with a reach (an API client a host issued) sees nothing outside it, whatever its role or the authority's
- * visibility: the reach is checked first.
+ * visibility: the reach is checked first. A caller may also see some authorities whatever its reach, role or their
+ * visibility (alwaysSees): a host's authorities meant for everyone.
  */
 export interface VisibilityScope {
   /** Sees every authority, whatever its visibility. */
@@ -17,6 +18,8 @@ export interface VisibilityScope {
   namespaces: readonly string[];
   /** The authorities the caller is limited to; undefined for no limit. */
   reach?: Reach;
+  /** Authorities seen whatever the reach, role or visibility level. */
+  alwaysSees?: readonly string[];
 }
 
 export interface VisibleThing {
@@ -51,10 +54,12 @@ export const Visibility = {
       groups: caller.groups,
       namespaces: caller.publisherNamespaces,
       ...(caller.reach ? { reach: caller.reach } : {}),
+      ...(caller.alwaysSees?.length ? { alwaysSees: caller.alwaysSees } : {}),
     };
   },
 
   canSee(scope: VisibilityScope, thing: VisibleThing): boolean {
+    if (thing.authorityId !== undefined && scope.alwaysSees?.includes(thing.authorityId)) return true;
     if (!inReach(scope.reach, thing)) return false;
     if (scope.all || scope.namespaces.includes(thing.namespace)) return true;
     switch (thing.visibilityLevel) {

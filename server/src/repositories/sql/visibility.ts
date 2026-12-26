@@ -7,6 +7,12 @@ import type { VisibilityScope } from "../../services/visibility.js";
  * same rule (services/visibility.ts); tests check them against each other.
  */
 export function visibleTo(scope: VisibilityScope, alias: string): Prisma.Sql {
+  const rule = reachAndLevels(scope, alias);
+  if (!scope.alwaysSees?.length) return rule;
+  return Prisma.sql`(${Prisma.raw(alias)}.authority_id = ANY(${[...scope.alwaysSees]}::text[]) OR ${rule})`;
+}
+
+function reachAndLevels(scope: VisibilityScope, alias: string): Prisma.Sql {
   const a = Prisma.raw(alias);
   const reach = scope.reach ? inReach(scope.reach, a) : undefined;
   if (scope.all) return reach ?? Prisma.sql`TRUE`;

@@ -28,6 +28,10 @@ export interface TestCaller {
   namespaces?: string[];
   /** Limits the caller as a host's API client is limited (Caller.within). */
   reach?: Partial<Reach>;
+  /** Authorities the caller sees whatever its reach, role or their level (Caller.alsoSeeing). */
+  alwaysSees?: string[];
+  /** Calls as no one, with the other fields applied to the anonymous caller. */
+  anonymous?: boolean;
 }
 
 export function as(caller: TestCaller): string {
@@ -41,8 +45,9 @@ class HeaderAuthenticator implements Authenticator {
     if (!header) return Caller.anonymous();
     const c = JSON.parse(header) as TestCaller;
     const identity = { subject: c.subject ?? `test-${c.role ?? "member"}`, groups: c.groups ?? [], ...(c.name ? { name: c.name } : {}) };
-    const caller = Caller.signedIn(identity, c.role ? [c.role] : [], c.namespaces ?? []);
-    return c.reach ? caller.within({ namespaces: [], domains: [], authorities: [], ...c.reach }) : caller;
+    let caller = c.anonymous ? Caller.anonymous() : Caller.signedIn(identity, c.role ? [c.role] : [], c.namespaces ?? []);
+    if (c.reach) caller = caller.within({ namespaces: [], domains: [], authorities: [], ...c.reach });
+    return c.alwaysSees ? caller.alsoSeeing(c.alwaysSees) : caller;
   }
 }
 
