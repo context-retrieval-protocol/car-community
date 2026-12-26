@@ -3,6 +3,10 @@
  * their own configuration and container options, or compose its parts. Importing this module starts nothing.
  */
 export { createApp } from "./app.js";
+export { createDiscoveryApp } from "./discovery-app.js";
+export { type AuthoritySearchSource, AuthorityService, type DiscoveryQuery } from "./services/authorities/authority.service.js";
+export { type AuthorityPage } from "./lib/contract-types.js";
+export { type RequestContext } from "./lib/request-context.js";
 export { type Config, loadConfig } from "./config/config.js";
 export { type Container, type ContainerOptions, createContainer } from "./container.js";
 export { type RunningRegistry, type RunningWorker, type StartOptions, startRegistry, startWorker } from "./start.js";
@@ -11,4 +15,4 @@ export { Caller, type CallerIdentity, type Reach, ROLE_SCOPES, type Role } from 
 export { createSignIn, type SignIn, type SignInOptions } from "./auth/sign-in.js";
 export { type Claims } from "./lib/auth/identity.js";
 export { addressUnder } from "./lib/public-address.js";
-export { ForbiddenError, UnauthorizedError } from "./lib/errors.js";
+export { BadRequestError, ForbiddenError, UnauthorizedError } from "./lib/errors.js";

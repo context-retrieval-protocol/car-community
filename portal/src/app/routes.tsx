@@ -3,7 +3,7 @@ import { AppShell } from "@/components/common/layout/AppShell";
 import { RequireRole } from "@/components/common/layout/RequireRole";
 import { AccessPage } from "@/pages/access/AccessPage";
 import { AuditPage } from "@/pages/audit/AuditPage";
-import { SettingsPage } from "@/pages/settings/SettingsPage";
+import { type HiddenSetting, SettingsPage } from "@/pages/settings/SettingsPage";
 import { NamespacesPage } from "@/pages/namespaces/NamespacesPage";
 import { RegisterPage } from "@/pages/register/RegisterPage";
 import { RegistrationsPage } from "@/pages/registrations/RegistrationsPage";
@@ -28,6 +28,8 @@ export interface PortalExtension {
   pages?: RouteObject[];
   /** The sidebar; defaults to the registry's own (MENU). */
   menu?: MenuSection[];
+  /** Settings the host decides itself, left off the Settings page; saving keeps their stored values. */
+  hiddenSettings?: HiddenSetting[];
 }
 
 /** Every portal page, with a host's extra pages. Addresses are built with lib/paths.ts; keep the two in step. */
@@ -122,7 +124,7 @@ export function createRoutes(extension: PortalExtension = {}): RouteObject[] {
           path: "settings",
           element: (
             <RequireRole minimum="administrator" title="Settings">
-              <SettingsPage />
+              <SettingsPage hidden={extension.hiddenSettings} />
             </RequireRole>
           ),
         },

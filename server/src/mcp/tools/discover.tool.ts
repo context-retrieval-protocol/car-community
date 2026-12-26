@@ -1,7 +1,7 @@
 import type { DiscoveryRequest, DiscoveryResponse } from "../../lib/contract-types.js";
 import type { Contracts } from "../../lib/contracts.js";
 import type { RequestContext } from "../../lib/request-context.js";
-import type { AuthorityService } from "../../services/authorities/authority.service.js";
+import type { AuthoritySearchSource } from "../../services/authorities/authority.service.js";
 import { BaseTool } from "../base-tool.js";
 
 /** The page size when a request names none. */
@@ -16,7 +16,7 @@ export class DiscoverTool extends BaseTool<DiscoveryRequest, DiscoveryResponse> 
 
   constructor(
     contracts: Contracts,
-    private readonly authorities: AuthorityService,
+    private readonly authorities: AuthoritySearchSource,
   ) {
     super(contracts);
   }

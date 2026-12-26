@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createRoutes } from "@/app/routes";
 import { auditAction, auditActor, auditSubject } from "@/lib/audit-labels";
 import { suggestedDomainId } from "@/pages/domains/AddDomainDialog";
 import type { AuditEvent, Settings } from "@/services/registry.service";
@@ -136,6 +137,21 @@ describe("Settings page (F26)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(fake.callsTo("PUT", /^\/v1\/settings$/)).toHaveLength(2));
     expect(fake.callsTo("PUT", /^\/v1\/settings$/)[1]?.headers?.["if-match"]).toBe('"200"');
+  });
+
+  it("leaves off a setting the host decides itself, and saves its stored value unchanged", async () => {
+    const fake = setUp();
+    renderRoute("/settings", fake, createRoutes({ hiddenSettings: ["anonymousDiscovery"] }));
+    expect(await screen.findByLabelText("Review drafts before publishing")).toBeChecked();
+    expect(screen.queryByLabelText("Allow discovery without signing in")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+    expect(fake.callsTo("PUT", /^\/v1\/settings$/)[0]?.body).toEqual(SETTINGS);
+  });
+
+  it("shows every setting to a portal served on its own", async () => {
+    renderRoute("/settings", setUp());
+    expect(await screen.findByLabelText("Allow discovery without signing in")).toBeChecked();
   });
 
   it("says when someone changed the settings meanwhile, and offers the current ones", async () => {

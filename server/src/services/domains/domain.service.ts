@@ -17,7 +17,7 @@ export class DomainService extends BaseService {
   async list(ctx: RequestContext, page: PageRequest): Promise<DomainPage> {
     const queryKey = Cursor.queryKey({ domains: true });
     const after = page.cursor ? Cursor.decode(page.cursor, queryKey) : undefined;
-    const [rows, total] = await Promise.all([this.domains.list(this.scope(ctx), page.limit, after), this.domains.count()]);
+    const [rows, total] = await Promise.all([this.domains.list(this.scope(ctx), page.limit, after), this.domains.count(this.scope(ctx))]);
     return toPage(rows, page.limit, { queryKey, keyOf: (d) => [d.sortName, d.id], map: (d) => DomainService.entry(d), total });
   }
 

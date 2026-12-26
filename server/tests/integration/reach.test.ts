@@ -51,7 +51,9 @@ describe("Discovery within a reach", () => {
     const domains = await request(app).get("/v1/domains").set(AS, as(SECURITY));
     const count = (id: string) => (domains.body.items as { id: string; authorityCount: number }[]).find((d) => d.id === id)?.authorityCount;
     expect(count("urn:car:domain:security")).toBe(2);
-    expect(count("urn:car:domain:architecture")).toBe(0);
+    // A domain none of its authorities names is not shown to it at all, nor counted.
+    expect(count("urn:car:domain:architecture")).toBeUndefined();
+    expect(domains.body.total).toBe((domains.body.items as unknown[]).length);
   });
 
   it("answers not found for an authority outside it, as if it did not exist", async () => {

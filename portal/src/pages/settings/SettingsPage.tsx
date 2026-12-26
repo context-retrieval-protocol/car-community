@@ -12,8 +12,11 @@ import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useSaveSettings, useSettings } from "@/hooks/use-registry";
 import type { Settings } from "@/services/registry.service";
 
+/** Settings a host serving the portal may decide itself and leave off the page (PortalExtension.hiddenSettings). */
+export type HiddenSetting = "anonymousDiscovery";
+
 /** Settings (the Settings board): the registry's name and its policies (F26), for administrators. */
-export function SettingsPage() {
+export function SettingsPage({ hidden = [] }: { hidden?: readonly HiddenSetting[] }) {
   useDocumentTitle("Settings");
   const read = useSettings();
   // A reload, after someone else changed the settings, starts the form again from what is saved now.
@@ -21,11 +24,11 @@ export function SettingsPage() {
   if (read.error) return <ErrorState error={read.error} onRetry={() => void read.refetch()} />;
   if (read.isPending) return <LoadingState label="Loading the settings" lines={6} />;
   const reload = () => void read.refetch().then(() => setReloads((n) => n + 1));
-  return <SettingsForm key={reloads} settings={read.data.settings} etag={read.data.etag} onReload={reload} />;
+  return <SettingsForm key={reloads} settings={read.data.settings} etag={read.data.etag} onReload={reload} hidden={hidden} />;
 }
 
 /** The form; etag is always the latest, since a save puts its answer, with the next ETag, where the page reads it. */
-function SettingsForm({ settings, etag, onReload }: { settings: Settings; etag: string; onReload: () => void }) {
+function SettingsForm({ settings, etag, onReload, hidden }: { settings: Settings; etag: string; onReload: () => void; hidden: readonly HiddenSetting[] }) {
   const save = useSaveSettings();
   const [form, setForm] = useState(settings);
   const [networks, setNetworks] = useState((settings.allowedPrivateNetworks ?? []).join("\n"));
@@ -70,12 +73,14 @@ function SettingsForm({ settings, etag, onReload }: { settings: Settings; etag: 
       </Section>
       <Section title="Policies">
         <Switch label="Review drafts before publishing" hint="When off, a draft that passes all checks is published at once." checked={form.reviewRequired} onChange={(reviewRequired) => set({ reviewRequired })} />
-        <Switch
-          label="Allow discovery without signing in"
-          hint="Only authorities visible to anyone are returned."
-          checked={form.anonymousDiscovery}
-          onChange={(anonymousDiscovery) => set({ anonymousDiscovery })}
-        />
+        {!hidden.includes("anonymousDiscovery") && (
+          <Switch
+            label="Allow discovery without signing in"
+            hint="Only authorities visible to anyone are returned."
+            checked={form.anonymousDiscovery}
+            onChange={(anonymousDiscovery) => set({ anonymousDiscovery })}
+          />
+        )}
         <Switch
           label="Check endpoints every hour"
           hint="Results appear on each authority. Status is never changed automatically."
