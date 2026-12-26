@@ -39,5 +39,6 @@ export { useSession } from "@/hooks/use-session";
 export { countOf, formatDate, formatDateTime, sentenceList } from "@/lib/format";
 export { hasRole, ROLE_LABELS, type Role } from "@/lib/roles";
 export { basePath, registryBaseUrl } from "@/lib/base-path";
+export { authorityPath } from "@/lib/paths";
 export { ApiError, type Problem } from "@/services/api-error";
 export { hostRequest, type HostRequest } from "@/services/host-request";
