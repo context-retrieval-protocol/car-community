@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import type { CallerIdentity } from "../caller.js";
-import { identityFromClaims, scopesOf } from "./identity.js";
+import { hasRequiredClaims, identityFromClaims, scopesOf } from "./identity.js";
 
 export interface VerifiedToken {
   identity: CallerIdentity;
@@ -14,13 +14,13 @@ export interface TokenVerifier {
 
 /**
  * Checks an OAuth 2.1 access token issued as a JWT for this registry only (N5): signed by the provider's keys,
- * from its issuer, naming this registry as audience, and not expired.
+ * from its issuer, naming this registry as audience, carrying any claim values it requires, and not expired.
  */
 export class JwtTokenVerifier implements TokenVerifier {
   private keys: JWTVerifyGetKey | undefined;
 
   constructor(
-    private readonly settings: { issuer: string; audience: string; groupsClaim: string },
+    private readonly settings: { issuer: string; audience: string; groupsClaim: string; requiredClaims?: Readonly<Record<string, string>> },
     private readonly jwksUri: () => Promise<URL>,
   ) {}
 
@@ -31,6 +31,7 @@ export class JwtTokenVerifier implements TokenVerifier {
       audience: this.settings.audience,
       clockTolerance: 30,
     });
+    if (!hasRequiredClaims(payload, this.settings.requiredClaims)) throw new Error("The token is not for this registry's organization.");
     return { identity: identityFromClaims(payload, this.settings.groupsClaim), scopes: scopesOf(payload) };
   }
 }

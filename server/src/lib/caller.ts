@@ -58,13 +58,17 @@ export class Caller {
     readonly reach?: Reach,
     /** Authorities this caller sees whatever its reach, its role or their visibility level; undefined for none. */
     readonly alwaysSees?: readonly string[],
+    /** Namespaces this caller may never publish under, whatever its role or reach; undefined for none. */
+    readonly barredNamespaces?: readonly string[],
+    /** Under these namespaces, the only identifiers this caller may publish; undefined for no such limit. */
+    readonly namedOnly?: Readonly<Record<string, readonly string[]>>,
   ) {}
 
   /** The same caller limited to a reach. Publishing, review and every read keep within it. */
   within(reach: Reach): Caller {
     const copy = (list: readonly string[]) => Object.freeze([...new Set(list)]);
     const frozen: Reach = Object.freeze({ namespaces: copy(reach.namespaces), domains: copy(reach.domains), authorities: copy(reach.authorities) });
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, frozen, this.alwaysSees);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, frozen, this.alwaysSees, this.barredNamespaces, this.namedOnly);
   }
 
   /**
@@ -74,7 +78,26 @@ export class Caller {
    */
   alsoSeeing(authorityIds: readonly string[]): Caller {
     const sees = Object.freeze([...new Set([...(this.alwaysSees ?? []), ...authorityIds])]);
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, sees);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, sees, this.barredNamespaces, this.namedOnly);
+  }
+
+  /**
+   * The same caller never publishing under these namespaces, even as an administrator: a host whose namespace is
+   * held for someone else (a provider publishing for the organization) sets it. Reading and review are unchanged.
+   */
+  notPublishingUnder(namespaces: readonly string[]): Caller {
+    if (!namespaces.length) return this;
+    const barred = Object.freeze([...new Set([...(this.barredNamespaces ?? []), ...namespaces])]);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, barred, this.namedOnly);
+  }
+
+  /**
+   * The same caller publishing under this namespace only the identifiers given: a host that holds a namespace for
+   * someone who may use only part of it (a provider's names for one organization) sets it.
+   */
+  onlyNamesUnder(namespace: string, authorityIds: readonly string[]): Caller {
+    const named = Object.freeze({ ...this.namedOnly, [namespace]: Object.freeze([...new Set(authorityIds)]) });
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, this.barredNamespaces, named);
   }
 
   /**
@@ -151,12 +174,24 @@ export class Caller {
     if (maximum && best && RANK[best] > RANK[maximum]) roles.push(maximum);
     const capped = new Set(roles);
     const namespaces = maximum && RANK[maximum] >= RANK.publisher ? this.publisherNamespaces : [];
-    return new Caller(this.identity, capped, namespaces, this.reach, this.alwaysSees);
+    return new Caller(this.identity, capped, namespaces, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly);
   }
 
-  /** Publishing under a namespace needs the right to it and, for a caller with a reach, that namespace in the reach. */
+  /**
+   * Publishing under a namespace needs the right to it and, for a caller with a reach, that namespace in the reach;
+   * a barred namespace is refused to everyone.
+   */
   mayPublishUnder(namespace: string): boolean {
+    if (this.barredNamespaces?.includes(namespace)) return false;
     return (this.hasRole("administrator") || this.publisherNamespaces.includes(namespace)) && this.reachesNamespace(namespace);
+  }
+
+  /** Publishing this identifier: publishing under its namespace, and, where only some names are allowed there, this one. */
+  mayPublish(authorityId: string): boolean {
+    const namespace = authorityId.split(":")[2] ?? "";
+    if (!this.mayPublishUnder(namespace)) return false;
+    const named = this.namedOnly?.[namespace];
+    return !named || named.includes(authorityId);
   }
 
   /** Reviewing the drafts under a namespace: a reviewer, within its reach. */

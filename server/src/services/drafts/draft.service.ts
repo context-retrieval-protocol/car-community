@@ -121,6 +121,9 @@ export class DraftService extends BaseService {
     if (!ctx.caller.mayPublishUnder(namespaceOf(authorityId))) {
       throw new ForbiddenError(`You may not publish under ${namespaceOf(authorityId)}.`, "namespace-not-allowed");
     }
+    if (!ctx.caller.mayPublish(authorityId)) {
+      throw new ForbiddenError(`You may publish only some names under ${namespaceOf(authorityId)}, and not ${authorityId}.`, "authority-not-allowed");
+    }
     return { authorityId, cad, ...VisibilitySetting.toStored(input.visibility as Visibility) };
   }
 }

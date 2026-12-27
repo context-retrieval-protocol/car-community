@@ -85,6 +85,7 @@ export class DraftChecks {
     if (!row) return [fail("namespace", path, `the namespace ${name || "(none)"} is not registered`)];
     if (row.state !== "verified") return [fail("namespace", path, `control of ${name} is not proved yet`)];
     if (!reviewing && !ctx.caller.mayPublishUnder(name)) return [fail("namespace", path, `you may not publish under ${name}`)];
+    if (!reviewing && !ctx.caller.mayPublish(authorityId)) return [fail("namespace", path, `you may not publish ${authorityId}`)];
     return [{ check: "namespace", passed: true }];
   }
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../src/config/config.js";
 import { authenticate } from "../../src/lib/auth/authenticator.js";
 import type { TokenVerifier, VerifiedToken } from "../../src/lib/auth/bearer-token-verifier.js";
-import { identityFromClaims, scopesOf } from "../../src/lib/auth/identity.js";
+import { hasRequiredClaims, identityFromClaims, scopesOf } from "../../src/lib/auth/identity.js";
 import { OidcAuthenticator } from "../../src/lib/auth/oidc-authenticator.js";
 import { SessionCookie } from "../../src/lib/auth/session-cookie.js";
 import { Caller, type CallerIdentity, roleForScopes } from "../../src/lib/caller.js";
@@ -34,6 +34,23 @@ describe("Identity from token claims", () => {
     expect(scopesOf({ scope: "openid car.read  car.publish" })).toEqual(["openid", "car.read", "car.publish"]);
     expect(scopesOf({ scp: ["car.admin", 3] })).toEqual(["car.admin"]);
     expect(scopesOf({})).toEqual([]);
+  });
+});
+
+describe("Claims a host requires", () => {
+  it("hold when every value is the claim, or in the claim's list", () => {
+    expect(hasRequiredClaims({ org: "o42", orgs: ["o1", "o42"] }, { org: "o42" })).toBe(true);
+    expect(hasRequiredClaims({ org: "o42", orgs: ["o1", "o42"] }, { org: "o42", orgs: "o42" })).toBe(true);
+    expect(hasRequiredClaims({ org: "o42" }, undefined)).toBe(true);
+    expect(hasRequiredClaims({ org: "o42" }, {})).toBe(true);
+  });
+
+  it("fail for another value, a missing claim, or a value of another type", () => {
+    expect(hasRequiredClaims({ org: "o43" }, { org: "o42" })).toBe(false);
+    expect(hasRequiredClaims({}, { org: "o42" })).toBe(false);
+    expect(hasRequiredClaims({ org: 42 }, { org: "42" })).toBe(false);
+    expect(hasRequiredClaims({ org: ["o1"] }, { org: "o42" })).toBe(false);
+    expect(hasRequiredClaims({ org: "o42" }, { org: "o42", role: "admin" })).toBe(false);
   });
 });
 

@@ -66,6 +66,31 @@ describe("Creating, reading and listing drafts (F9)", () => {
     expect((await create(newCad({ authorityId: "urn:car:globex.example:x" }))).body).toMatchObject({ status: 403, code: "namespace-not-allowed" });
   });
 
+  it("refuses a draft under a namespace barred to the caller, even to an administrator, and lets it publish elsewhere", async () => {
+    const barredAdmin = as({ role: "administrator", subject: "kc|ada", barred: ["acme.example"] });
+    expect((await create(newCad(), barredAdmin)).body).toMatchObject({ status: 403, code: "namespace-not-allowed" });
+    expect((await create(newCad({ authorityId: "urn:car:globex.example:records" }), barredAdmin)).status).toBe(201);
+    // Without the bar, the same administrator may.
+    expect((await create(newCad(), as({ role: "administrator", subject: "kc|ada" }))).status).toBe(201);
+  });
+
+  it("lets a caller limited to some names under a namespace publish those only", async () => {
+    const named = as({ role: "publisher", subject: "client:provider", namespaces: ["acme.example"], namedOnly: { "acme.example": [NEW_ID] } });
+    expect((await create(newCad({ authorityId: "urn:car:acme.example:other-name" }), named)).body).toMatchObject({ status: 403, code: "authority-not-allowed" });
+    expect((await create(newCad(), named)).status).toBe(201);
+  });
+
+  it("checks a draft against the names its caller may publish, and leaves barred namespaces out of the caller's session", async () => {
+    const other = "urn:car:acme.example:other-name";
+    const created = await create(newCad({ authorityId: other }), as({ role: "administrator", subject: "kc|ada" }));
+    expect(created.status).toBe(201);
+    const named = as({ role: "publisher", subject: "client:provider", namespaces: ["acme.example"], namedOnly: { "acme.example": [NEW_ID] } });
+    const checked = await check(created.body.id, named);
+    expect(results(checked.body, "namespace")).toEqual([expect.objectContaining({ passed: false, message: `you may not publish ${other}` })]);
+    const session = await request(app).get("/auth/session").set(AS, as({ role: "publisher", namespaces: ["acme.example", "globex.example"], barred: ["acme.example"] }));
+    expect(session.body.namespaces).toEqual(["globex.example"]);
+  });
+
   it("keeps at most one open draft per authority", async () => {
     await create();
     const second = await create();

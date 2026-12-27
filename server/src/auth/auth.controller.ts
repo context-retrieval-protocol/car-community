@@ -49,7 +49,7 @@ export class AuthController {
       if (caller.identity?.name) body.name = caller.identity.name;
       if (caller.identity?.email) body.email = caller.identity.email;
       if (caller.highestRole) body.role = caller.highestRole;
-      body.namespaces = [...caller.publisherNamespaces];
+      body.namespaces = caller.publisherNamespaces.filter((n) => !caller.barredNamespaces?.includes(n));
     }
     res.set("Cache-Control", "no-store").json(body);
   });

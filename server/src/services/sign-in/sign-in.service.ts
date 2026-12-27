@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { CallerIdentity } from "../../lib/caller.js";
-import { type Claims, identityFromClaims } from "../../lib/auth/identity.js";
+import { type Claims, hasRequiredClaims, identityFromClaims } from "../../lib/auth/identity.js";
 import { OidcProvider } from "../../lib/auth/oidc-provider.js";
 import type { SessionLookup } from "../../lib/auth/oidc-authenticator.js";
 import { addressUnder } from "../../lib/public-address.js";
@@ -11,6 +11,8 @@ export interface SignInSettings {
   scopes: string;
   groupsClaim: string;
   sessionTtlHours: number;
+  /** Claim values the ID token must carry; a sign-in without them starts no session. */
+  requiredClaims?: Readonly<Record<string, string>>;
   /**
    * Called once a session is saved, with the key it is stored under and the provider's ID token claims: for a
    * registry that keeps more about a session than this one does (the provider's session id, for sign-out).
@@ -61,6 +63,7 @@ export class SignInService implements SessionLookup {
     const request = await this.sessions.takeSignInRequest(state, this.now());
     if (!request) return undefined;
     const claims = await this.provider.finish(callbackUrl, { state, nonce: request.nonce, codeVerifier: request.codeVerifier });
+    if (!hasRequiredClaims(claims, this.settings.requiredClaims)) return undefined;
     const identity = identityFromClaims(claims, this.settings.groupsClaim);
     const token = randomBytes(32).toString("base64url");
     const tokenHash = SignInService.hash(token);

@@ -27,6 +27,11 @@ export interface SignInOptions {
   sessionTtlHours: number;
   /** Origins whose pages may make changes with the session cookie. publicUrl's own is always one. */
   origins?: string[];
+  /**
+   * Claim values every ID token and bearer token must carry (see hasRequiredClaims): for a provider shared by many
+   * organizations, the organization's own claim. None by default.
+   */
+  requiredClaims?: Readonly<Record<string, string>>;
   /** See SignInSettings.onSessionStarted. */
   onSessionStarted?: (session: { tokenHash: string; claims: Claims }) => Promise<void>;
 }
@@ -62,9 +67,13 @@ export function createSignIn(options: SignInOptions, db: PrismaClient, roles: Ro
     scopes: options.scopes,
     groupsClaim: options.groupsClaim,
     sessionTtlHours: options.sessionTtlHours,
+    ...(options.requiredClaims ? { requiredClaims: options.requiredClaims } : {}),
     ...(options.onSessionStarted ? { onSessionStarted: options.onSessionStarted } : {}),
   });
-  const tokens = new JwtTokenVerifier({ issuer: options.issuer, audience, groupsClaim: options.groupsClaim }, () => provider.jwksUri());
+  const tokens = new JwtTokenVerifier(
+    { issuer: options.issuer, audience, groupsClaim: options.groupsClaim, ...(options.requiredClaims ? { requiredClaims: options.requiredClaims } : {}) },
+    () => provider.jwksUri(),
+  );
   // Changes made with the session cookie must come from the registry's own pages (and the development server's).
   const origins = [new URL(options.publicUrl).origin, ...(options.origins ?? [])];
   const authenticator = new OidcAuthenticator({ tokens, sessions: service, roles, cookie }, origins);
