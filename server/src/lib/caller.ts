@@ -70,13 +70,15 @@ export class Caller {
     readonly namedOnly?: Readonly<Record<string, readonly string[]>>,
     /** Who every CAD this caller publishes must name as its provider and organization; undefined for no such rule. */
     readonly declares?: Declaration,
+    /** Under these namespaces, prefixes of further identifiers this caller may publish (CAR 9.4); undefined for none. */
+    readonly prefixedOnly?: Readonly<Record<string, readonly string[]>>,
   ) {}
 
   /** The same caller limited to a reach. Publishing, review and every read keep within it. */
   within(reach: Reach): Caller {
     const copy = (list: readonly string[]) => Object.freeze([...new Set(list)]);
     const frozen: Reach = Object.freeze({ namespaces: copy(reach.namespaces), domains: copy(reach.domains), authorities: copy(reach.authorities) });
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, frozen, this.alwaysSees, this.barredNamespaces, this.namedOnly, this.declares);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, frozen, this.alwaysSees, this.barredNamespaces, this.namedOnly, this.declares, this.prefixedOnly);
   }
 
   /**
@@ -86,7 +88,7 @@ export class Caller {
    */
   alsoSeeing(authorityIds: readonly string[]): Caller {
     const sees = Object.freeze([...new Set([...(this.alwaysSees ?? []), ...authorityIds])]);
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, sees, this.barredNamespaces, this.namedOnly, this.declares);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, sees, this.barredNamespaces, this.namedOnly, this.declares, this.prefixedOnly);
   }
 
   /**
@@ -96,16 +98,18 @@ export class Caller {
   notPublishingUnder(namespaces: readonly string[]): Caller {
     if (!namespaces.length) return this;
     const barred = Object.freeze([...new Set([...(this.barredNamespaces ?? []), ...namespaces])]);
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, barred, this.namedOnly, this.declares);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, barred, this.namedOnly, this.declares, this.prefixedOnly);
   }
 
   /**
-   * The same caller publishing under this namespace only the identifiers given: a host that holds a namespace for
-   * someone who may use only part of it (a provider's names for one organization) sets it.
+   * The same caller publishing under this namespace only the identifiers given, and those that begin with one of the
+   * prefixes (CAR 9.4: exact, case-sensitive, and longer than the prefix): a host that holds a namespace for someone who
+   * may use only part of it (a provider's names for one organization) sets it.
    */
-  onlyNamesUnder(namespace: string, authorityIds: readonly string[]): Caller {
+  onlyNamesUnder(namespace: string, authorityIds: readonly string[], prefixes: readonly string[] = []): Caller {
     const named = Object.freeze({ ...this.namedOnly, [namespace]: Object.freeze([...new Set(authorityIds)]) });
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, this.barredNamespaces, named, this.declares);
+    const prefixed = Object.freeze({ ...this.prefixedOnly, [namespace]: Object.freeze([...new Set(prefixes)]) });
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, this.barredNamespaces, named, this.declares, prefixed);
   }
 
   /**
@@ -114,7 +118,7 @@ export class Caller {
    */
   declaring(declaration: Declaration): Caller {
     const frozen = Object.freeze({ ...declaration });
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly, frozen);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly, frozen, this.prefixedOnly);
   }
 
   /** What a CAD must declare for this caller to publish it, as [JSON Pointer, problem] pairs; none when it may. */
@@ -205,7 +209,7 @@ export class Caller {
     if (maximum && best && RANK[best] > RANK[maximum]) roles.push(maximum);
     const capped = new Set(roles);
     const namespaces = maximum && RANK[maximum] >= RANK.publisher ? this.publisherNamespaces : [];
-    return new Caller(this.identity, capped, namespaces, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly, this.declares);
+    return new Caller(this.identity, capped, namespaces, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly, this.declares, this.prefixedOnly);
   }
 
   /**
@@ -222,7 +226,9 @@ export class Caller {
     const namespace = authorityId.split(":")[2] ?? "";
     if (!this.mayPublishUnder(namespace)) return false;
     const named = this.namedOnly?.[namespace];
-    return !named || named.includes(authorityId);
+    if (!named) return true;
+    const prefixes = this.prefixedOnly?.[namespace] ?? [];
+    return named.includes(authorityId) || prefixes.some((p) => authorityId.length > p.length && authorityId.startsWith(p));
   }
 
   /** Reviewing the drafts under a namespace: a reviewer, within its reach. */

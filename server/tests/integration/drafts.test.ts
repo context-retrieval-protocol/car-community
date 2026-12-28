@@ -82,6 +82,12 @@ describe("Creating, reading and listing drafts (F9)", () => {
     expect((await create(newCad(), named)).status).toBe(201);
   });
 
+  it("lets a caller limited to a prefix under a namespace publish the names that begin with it", async () => {
+    const prefixed = as({ role: "publisher", subject: "client:provider", namespaces: ["acme.example"], namedOnly: { "acme.example": [] }, prefixes: { "acme.example": ["urn:car:acme.example:records-"] } });
+    expect((await create(newCad(), prefixed)).status).toBe(201);
+    expect((await create(newCad({ authorityId: "urn:car:acme.example:other-name" }), prefixed)).body).toMatchObject({ status: 403, code: "authority-not-allowed" });
+  });
+
   it("checks a draft against the names its caller may publish, and leaves barred namespaces out of the caller's session", async () => {
     const other = "urn:car:acme.example:other-name";
     const created = await create(newCad({ authorityId: other }), as({ role: "administrator", subject: "kc|ada" }));

@@ -36,6 +36,8 @@ export interface TestCaller {
   barred?: string[];
   /** Under each namespace, the only identifiers the caller may publish (Caller.onlyNamesUnder). */
   namedOnly?: Record<string, string[]>;
+  /** Under each namespace, prefixes of further identifiers the caller may publish (the third argument of onlyNamesUnder). */
+  prefixes?: Record<string, string[]>;
   /** The provider and organization every CAD the caller publishes must name (Caller.declaring). */
   declares?: { providerId: string; organizationId: string };
 }
@@ -54,7 +56,7 @@ class HeaderAuthenticator implements Authenticator {
     let caller = c.anonymous ? Caller.anonymous() : Caller.signedIn(identity, c.role ? [c.role] : [], c.namespaces ?? []);
     if (c.reach) caller = caller.within({ namespaces: [], domains: [], authorities: [], ...c.reach });
     if (c.barred) caller = caller.notPublishingUnder(c.barred);
-    for (const [namespace, ids] of Object.entries(c.namedOnly ?? {})) caller = caller.onlyNamesUnder(namespace, ids);
+    for (const [namespace, ids] of Object.entries(c.namedOnly ?? {})) caller = caller.onlyNamesUnder(namespace, ids, c.prefixes?.[namespace] ?? []);
     if (c.declares) caller = caller.declaring(c.declares);
     return c.alwaysSees ? caller.alsoSeeing(c.alwaysSees) : caller;
   }
