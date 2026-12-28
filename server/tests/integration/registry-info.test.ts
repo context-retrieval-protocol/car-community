@@ -16,9 +16,23 @@ describe("GET /v1/registry (getRegistryInfo)", () => {
   it("declares the specification schemas it supports, each by its $id (CAR 22)", async () => {
     const res = await request(app).get("/v1/registry");
     expectContract(res, "getRegistryInfo", 200);
-    expect(res.body).toMatchObject({ registryId: "https://registry.test", specification: { name: "CAR", schemaVersion: "0.10" } });
+    expect(res.body).toMatchObject({ registryId: "https://registry.test", specification: { name: "CAR", schemaVersion: "0.12" } });
     expect(res.body.schemas).toEqual(contracts.schemaIds());
-    expect(res.body.schemas).toContain("https://contextauthorityregistry.org/schemas/cad/0.10/cad.schema.json");
+    expect(res.body.schemas).toContain("https://contextauthorityregistry.org/schemas/cad/0.12/cad.schema.json");
+  });
+
+  it("lists the provider provisioning schemas only when the host offers provisioning (CAR 14.11)", async () => {
+    const plain = await request(app).get("/v1/registry");
+    expect(plain.body.schemas.some((id: string) => id.includes("/provider-provisioning/"))).toBe(false);
+    const provisioning = testContainer(db, { provisioning: true });
+    try {
+      const res = await request(testApp(provisioning)).get("/v1/registry");
+      expectContract(res, "getRegistryInfo", 200);
+      expect(res.body.schemas).toEqual(contracts.schemaIds({ provisioning: true }));
+      expect(res.body.schemas).toContain("https://contextauthorityregistry.org/schemas/provider-provisioning/0.12/metadata.schema.json");
+    } finally {
+      await provisioning.close();
+    }
   });
 
   it("says how each CAR operation is bound to an MCP tool and a REST operation (CAR 13.9)", async () => {

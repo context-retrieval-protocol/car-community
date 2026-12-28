@@ -47,6 +47,12 @@ export interface Reach {
   authorities: readonly string[];
 }
 
+/** The provider and organization a caller's CADs must name (Caller.declaring). */
+export interface Declaration {
+  providerId: string;
+  organizationId: string;
+}
+
 export class Caller {
   private constructor(
     readonly identity: CallerIdentity | undefined,
@@ -62,13 +68,15 @@ export class Caller {
     readonly barredNamespaces?: readonly string[],
     /** Under these namespaces, the only identifiers this caller may publish; undefined for no such limit. */
     readonly namedOnly?: Readonly<Record<string, readonly string[]>>,
+    /** Who every CAD this caller publishes must name as its provider and organization; undefined for no such rule. */
+    readonly declares?: Declaration,
   ) {}
 
   /** The same caller limited to a reach. Publishing, review and every read keep within it. */
   within(reach: Reach): Caller {
     const copy = (list: readonly string[]) => Object.freeze([...new Set(list)]);
     const frozen: Reach = Object.freeze({ namespaces: copy(reach.namespaces), domains: copy(reach.domains), authorities: copy(reach.authorities) });
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, frozen, this.alwaysSees, this.barredNamespaces, this.namedOnly);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, frozen, this.alwaysSees, this.barredNamespaces, this.namedOnly, this.declares);
   }
 
   /**
@@ -78,7 +86,7 @@ export class Caller {
    */
   alsoSeeing(authorityIds: readonly string[]): Caller {
     const sees = Object.freeze([...new Set([...(this.alwaysSees ?? []), ...authorityIds])]);
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, sees, this.barredNamespaces, this.namedOnly);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, sees, this.barredNamespaces, this.namedOnly, this.declares);
   }
 
   /**
@@ -88,7 +96,7 @@ export class Caller {
   notPublishingUnder(namespaces: readonly string[]): Caller {
     if (!namespaces.length) return this;
     const barred = Object.freeze([...new Set([...(this.barredNamespaces ?? []), ...namespaces])]);
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, barred, this.namedOnly);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, barred, this.namedOnly, this.declares);
   }
 
   /**
@@ -97,7 +105,30 @@ export class Caller {
    */
   onlyNamesUnder(namespace: string, authorityIds: readonly string[]): Caller {
     const named = Object.freeze({ ...this.namedOnly, [namespace]: Object.freeze([...new Set(authorityIds)]) });
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, this.barredNamespaces, named);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, this.barredNamespaces, named, this.declares);
+  }
+
+  /**
+   * The same caller publishing only CADs that name this provider (CAR 8.5) and, when they name an organization, this
+   * one (CAR 9.5): a host that lets a CA Provider publish for an organization sets it. The registry fills in nothing.
+   */
+  declaring(declaration: Declaration): Caller {
+    const frozen = Object.freeze({ ...declaration });
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly, frozen);
+  }
+
+  /** What a CAD must declare for this caller to publish it, as [JSON Pointer, problem] pairs; none when it may. */
+  declarationProblems(cad: Record<string, unknown>): [string, string][] {
+    const rule = this.declares;
+    if (!rule) return [];
+    const problems: [string, string][] = [];
+    const provider = cad.provider as { providerId?: unknown } | undefined;
+    if (provider?.providerId !== rule.providerId) problems.push(["/cad/provider/providerId", `must be ${rule.providerId}`]);
+    const organization = cad.organization as { organizationId?: unknown } | undefined;
+    if (organization !== undefined && organization?.organizationId !== rule.organizationId) {
+      problems.push(["/cad/organization/organizationId", `must be ${rule.organizationId}`]);
+    }
+    return problems;
   }
 
   /**
@@ -174,7 +205,7 @@ export class Caller {
     if (maximum && best && RANK[best] > RANK[maximum]) roles.push(maximum);
     const capped = new Set(roles);
     const namespaces = maximum && RANK[maximum] >= RANK.publisher ? this.publisherNamespaces : [];
-    return new Caller(this.identity, capped, namespaces, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly);
+    return new Caller(this.identity, capped, namespaces, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly, this.declares);
   }
 
   /**

@@ -21,12 +21,12 @@ const REST_FOR_TOOL: Record<string, string> = {
 export class RegistryInfoService {
   private readonly info: RegistryInfo;
 
-  constructor(contracts: Contracts, registryId: string) {
+  constructor(contracts: Contracts, registryId: string, options: { provisioning?: boolean } = {}) {
     this.info = {
       registryId,
       name: SERVICE_INFO.title,
       specification: { name: "CAR", schemaVersion: CAD_SCHEMA_ID.split("/").at(-2) as string },
-      schemas: contracts.schemaIds(),
+      schemas: contracts.schemaIds(options),
       operations: contracts.allTools().map((tool) => ({
         operation: String(tool._meta?.[OPERATION_META]),
         tool: tool.name,

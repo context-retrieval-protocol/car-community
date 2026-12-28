@@ -41,7 +41,7 @@ export class DraftChecks {
     const groups = await Promise.all([
       this.schema(cad),
       this.identifier(draft),
-      this.namespace(ctx, draft.authorityId, options.reviewing ?? false),
+      this.namespace(ctx, draft.authorityId, options.reviewing ?? false, cad),
       this.endpoints(endpoints),
       this.selectors(draft.authorityId, endpoints),
       this.overlap(draft.authorityId, list<{ id?: unknown }>(cad.domains)),
@@ -78,7 +78,7 @@ export class DraftChecks {
   }
 
   /** The namespace is registered, its control proved (F18), and the caller may publish under it (F24). */
-  private async namespace(ctx: RequestContext, authorityId: string, reviewing: boolean): Promise<CheckResult[]> {
+  private async namespace(ctx: RequestContext, authorityId: string, reviewing: boolean, cad: Record<string, unknown>): Promise<CheckResult[]> {
     const name = namespaceOf(authorityId);
     const path = "/cad/authorityId";
     const row = name ? await this.deps.namespaces.find(name) : undefined;
@@ -86,6 +86,8 @@ export class DraftChecks {
     if (row.state !== "verified") return [fail("namespace", path, `control of ${name} is not proved yet`)];
     if (!reviewing && !ctx.caller.mayPublishUnder(name)) return [fail("namespace", path, `you may not publish under ${name}`)];
     if (!reviewing && !ctx.caller.mayPublish(authorityId)) return [fail("namespace", path, `you may not publish ${authorityId}`)];
+    const declared = reviewing ? [] : ctx.caller.declarationProblems(cad);
+    if (declared.length) return declared.map(([at, problem]) => fail("namespace", at, problem));
     return [{ check: "namespace", passed: true }];
   }
 

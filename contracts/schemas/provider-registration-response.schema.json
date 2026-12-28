@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/provider-provisioning/0.12/provider-registration-response.schema.json",
+  "title": "CAR Provider Registration Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "providerId",
+    "status"
+  ],
+  "properties": {
+    "providerId": {
+      "type": "string",
+      "format": "uri"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "active",
+        "suspended",
+        "revoked"
+      ]
+    },
+    "challenge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "name",
+        "value"
+      ],
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": [
+            "dns-txt",
+            "https-well-known"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "value": {
+          "type": "string",
+          "minLength": 22,
+          "maxLength": 512
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "clientSecret": {
+      "type": "string",
+      "minLength": 22,
+      "maxLength": 512
+    }
+  },
+  "if": {
+    "properties": {
+      "status": {
+        "const": "pending"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "challenge"
+    ]
+  }
+}

@@ -12,6 +12,8 @@ const NEW_ID = "urn:car:acme.example:records-retention";
 const publisher = as({ role: "publisher", subject: "kc|pat", namespaces: ["acme.example"] });
 const globexPublisher = as({ role: "publisher", namespaces: ["globex.example"] });
 const reviewer = as({ role: "reviewer" });
+const PROVIDER = { providerId: "https://provider.example", name: "Provider", uri: "https://provider.example" };
+const ORGANIZATION = { organizationId: "urn:car:provider:provider.example:org:o42", name: "Acme" };
 
 /** A complete CAD for a new authority under acme.example, built from an example so it passes every check. */
 function newCad(over: Record<string, unknown> = {}): Record<string, unknown> {
@@ -89,6 +91,40 @@ describe("Creating, reading and listing drafts (F9)", () => {
     expect(results(checked.body, "namespace")).toEqual([expect.objectContaining({ passed: false, message: `you may not publish ${other}` })]);
     const session = await request(app).get("/auth/session").set(AS, as({ role: "publisher", namespaces: ["acme.example", "globex.example"], barred: ["acme.example"] }));
     expect(session.body.namespaces).toEqual(["globex.example"]);
+  });
+
+  it("accepts a CAD naming its organization and its CA Provider (CAR 0.12, sections 8.2 and 8.5)", async () => {
+    const created = await create(newCad({ organization: ORGANIZATION, provider: PROVIDER }));
+    expect(created.status).toBe(201);
+    const checked = await check(created.body.id);
+    expect(results(checked.body, "schema")).toEqual([{ check: "schema", passed: true }]);
+    expect(results(checked.body, "namespace")).toEqual([{ check: "namespace", passed: true }]);
+  });
+
+  it("refuses an organization or provider that is not the 0.12 shape", async () => {
+    const created = await create(newCad({ organization: { organizationId: "not a uri", name: "Acme" }, provider: { providerId: PROVIDER.providerId } }));
+    const failed = results((await check(created.body.id)).body, "schema").map((c) => c.path);
+    expect(failed).toEqual(["/cad/organization/organizationId", "/cad/provider/name", "/cad/provider/uri"]);
+  });
+
+  it("makes a caller that declares for a provider name that provider, and the organization it serves when it names one", async () => {
+    const declaring = as({ role: "publisher", subject: "client:provider", namespaces: ["acme.example"], declares: { providerId: PROVIDER.providerId, organizationId: ORGANIZATION.organizationId } });
+    const namespaceChecks = async (cad: Record<string, unknown>) => {
+      const created = await create(cad, declaring);
+      expect(created.status).toBe(201);
+      const out = results((await check(created.body.id, declaring)).body, "namespace");
+      await db.draft.deleteMany({ where: { id: created.body.id } });
+      return out;
+    };
+    expect(await namespaceChecks(newCad())).toEqual([expect.objectContaining({ passed: false, path: "/cad/provider/providerId", message: `must be ${PROVIDER.providerId}` })]);
+    expect(await namespaceChecks(newCad({ provider: { ...PROVIDER, providerId: "https://other.example" } }))).toEqual([
+      expect.objectContaining({ passed: false, path: "/cad/provider/providerId" }),
+    ]);
+    expect(await namespaceChecks(newCad({ provider: PROVIDER, organization: { ...ORGANIZATION, organizationId: "urn:car:provider:provider.example:org:o43" } }))).toEqual([
+      expect.objectContaining({ passed: false, path: "/cad/organization/organizationId", message: `must be ${ORGANIZATION.organizationId}` }),
+    ]);
+    expect(await namespaceChecks(newCad({ provider: PROVIDER }))).toEqual([{ check: "namespace", passed: true }]);
+    expect(await namespaceChecks(newCad({ provider: PROVIDER, organization: ORGANIZATION }))).toEqual([{ check: "namespace", passed: true }]);
   });
 
   it("keeps at most one open draft per authority", async () => {

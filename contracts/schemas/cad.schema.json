@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://contextauthorityregistry.org/schemas/cad/0.10/cad.schema.json",
+  "$id": "https://contextauthorityregistry.org/schemas/cad/0.12/cad.schema.json",
   "title": "Context Authority Description",
   "description": "Machine-readable description of a Context Authority registered with a CAR-compatible registry.",
   "type": "object",
@@ -105,6 +105,12 @@
     },
     "publisher": {
       "$ref": "#/$defs/publisher"
+    },
+    "organization": {
+      "$ref": "#/$defs/organization"
+    },
+    "provider": {
+      "$ref": "#/$defs/provider"
     },
     "documentation": {
       "type": "array",
@@ -597,6 +603,53 @@
         "contact": {
           "type": "string",
           "maxLength": 2048
+        }
+      }
+    },
+    "organization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "organizationId",
+        "name"
+      ],
+      "properties": {
+        "organizationId": {
+          "type": "string",
+          "format": "uri",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "providerId",
+        "name",
+        "uri"
+      ],
+      "properties": {
+        "providerId": {
+          "type": "string",
+          "format": "uri",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "uri": {
+          "type": "string",
+          "format": "uri"
         }
       }
     },

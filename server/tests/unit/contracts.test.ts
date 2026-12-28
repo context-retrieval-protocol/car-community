@@ -105,7 +105,12 @@ describe("Contracts: MCP tools", () => {
 
   it("resolves the specification's schemas from contracts/schemas by their $id", () => {
     expect(contracts.schemaIds()).toHaveLength(11);
-    expect(contracts.schemaIds()).toContain("https://contextauthorityregistry.org/schemas/cad/0.10/cad.schema.json");
+    // The seven provider provisioning schemas (CAR 14.11) are loaded, and listed only for a host that offers provisioning.
+    const provisioning = contracts.schemaIds({ provisioning: true }).filter((id) => !contracts.schemaIds().includes(id));
+    expect(provisioning).toHaveLength(7);
+    expect(provisioning.every((id) => id.startsWith("https://contextauthorityregistry.org/schemas/provider-provisioning/0.12/"))).toBe(true);
+    expect(contracts.specValidator("https://contextauthorityregistry.org/schemas/provider-provisioning/0.12/metadata.schema.json")({}).ok).toBe(false);
+    expect(contracts.schemaIds()).toContain("https://contextauthorityregistry.org/schemas/cad/0.12/cad.schema.json");
     const output = contracts.toolValidator("ca_discover", "output");
     expect(output({ results: [], page: { pageSize: 25, hasMore: false } }).ok).toBe(true);
     // hasMore true requires nextCursor (CAR 13.9.7).

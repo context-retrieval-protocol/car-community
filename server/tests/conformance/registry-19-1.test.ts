@@ -19,7 +19,7 @@ const app = testApp(container);
 const mcp = new McpTestServer(app);
 const contracts = Contracts.instance();
 
-const CAR = "https://contextauthorityregistry.org/schemas/car/0.10";
+const CAR = "https://contextauthorityregistry.org/schemas/car/0.12";
 const valid = (schemaId: string, value: unknown) => {
   const result = contracts.specValidator(schemaId)(value);
   return result.ok ? [] : result.issues;

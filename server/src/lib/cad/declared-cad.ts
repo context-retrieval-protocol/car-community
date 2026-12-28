@@ -1,7 +1,7 @@
 import type { Contracts, ValidationIssue } from "../contracts.js";
 
 /** The $id of the CAR specification's CAD schema (contracts/schemas/cad.schema.json). */
-export const CAD_SCHEMA_ID = "https://contextauthorityregistry.org/schemas/cad/0.10/cad.schema.json";
+export const CAD_SCHEMA_ID = "https://contextauthorityregistry.org/schemas/cad/0.12/cad.schema.json";
 
 /** CAD fields only the registry writes, from its own records. A publisher's CAD never carries them. */
 export const REGISTRY_FIELDS = ["version", "status", "verification", "createdAt", "updatedAt"] as const;

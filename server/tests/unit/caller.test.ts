@@ -147,3 +147,29 @@ describe("Caller limited to some names under a namespace (a provider's names for
     expect(kept.mayPublish("urn:car:rkito.com:o43-steering")).toBe(false);
   });
 });
+
+describe("Caller declaring for a CA Provider (CAR 0.12, sections 8.5 and 9.5)", () => {
+  const rule = { providerId: "https://provider.example", organizationId: "urn:car:provider:provider.example:org:o42" };
+
+  it("asks every CAD to name the provider, and a named organization to be the one served", () => {
+    const client = signedIn("publisher", { namespaces: ["provider.example"] }).declaring(rule);
+    expect(client.declarationProblems({})).toEqual([["/cad/provider/providerId", `must be ${rule.providerId}`]]);
+    expect(client.declarationProblems({ provider: { providerId: rule.providerId } })).toEqual([]);
+    expect(client.declarationProblems({ provider: { providerId: rule.providerId }, organization: { organizationId: "urn:x:other" } })).toEqual([
+      ["/cad/organization/organizationId", `must be ${rule.organizationId}`],
+    ]);
+    expect(client.declarationProblems({ provider: { providerId: rule.providerId }, organization: { organizationId: rule.organizationId } })).toEqual([]);
+  });
+
+  it("asks nothing of a caller without the rule, and keeps the rule through a reach, a capped role, a bar and names", () => {
+    expect(signedIn("administrator").declarationProblems({})).toEqual([]);
+    const kept = signedIn("publisher", { namespaces: ["provider.example"] })
+      .declaring(rule)
+      .within({ namespaces: ["provider.example"], domains: [], authorities: [] })
+      .limitedTo("publisher")
+      .alsoSeeing(["x"])
+      .notPublishingUnder(["other.example"])
+      .onlyNamesUnder("provider.example", ["urn:car:provider.example:o42-steering"]);
+    expect(kept.declares).toEqual(rule);
+  });
+});

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/provider-provisioning/0.12/provider-record.schema.json",
+  "title": "CAR Provider Registration Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "providerId",
+    "name",
+    "domain",
+    "issuer",
+    "jwksUri",
+    "returnUriOrigins",
+    "provisioningAssertionEndpoint",
+    "registryClientId",
+    "administratorRoles",
+    "tokenEndpointAuthMethod",
+    "status",
+    "version"
+  ],
+  "properties": {
+    "providerId": {
+      "type": "string",
+      "format": "uri"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "domain": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253
+    },
+    "issuer": {
+      "type": "string",
+      "format": "uri"
+    },
+    "jwksUri": {
+      "type": "string",
+      "format": "uri"
+    },
+    "returnUriOrigins": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true
+    },
+    "provisioningAssertionEndpoint": {
+      "type": "string",
+      "format": "uri"
+    },
+    "registryClientId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "administratorRoles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "uniqueItems": true
+    },
+    "tokenEndpointAuthMethod": {
+      "type": "string",
+      "enum": [
+        "private_key_jwt",
+        "client_secret_basic"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "active",
+        "suspended",
+        "revoked"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "verifiedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verificationMethod": {
+      "type": "string",
+      "enum": [
+        "dns-txt",
+        "https-well-known"
+      ]
+    },
+    "contacts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true
+    },
+    "documentationUri": {
+      "type": "string",
+      "format": "uri"
+    }
+  }
+}

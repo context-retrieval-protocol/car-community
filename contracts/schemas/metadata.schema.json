@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/provider-provisioning/0.12/metadata.schema.json",
+  "title": "CAR Provider Provisioning Metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "specification",
+    "version",
+    "supported",
+    "registryId",
+    "provisioningEndpoint",
+    "supportedAuthorizationProtocols"
+  ],
+  "properties": {
+    "specification": {
+      "const": "CAR Provider Provisioning"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "supported": {
+      "type": "boolean"
+    },
+    "registryId": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "provisioningEndpoint": {
+      "type": "string",
+      "format": "uri"
+    },
+    "callbackUri": {
+      "type": "string",
+      "format": "uri"
+    },
+    "tokenEndpoint": {
+      "type": "string",
+      "format": "uri"
+    },
+    "providerRegistrationEndpoint": {
+      "type": "string",
+      "format": "uri"
+    },
+    "acceptedProviders": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true
+    },
+    "supportedAuthorizationProtocols": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "supportedVerificationMethods": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "dns-txt",
+          "https-well-known"
+        ]
+      },
+      "contains": {
+        "const": "dns-txt"
+      },
+      "uniqueItems": true
+    },
+    "supportedTokenEndpointAuthMethods": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "private_key_jwt",
+          "client_secret_basic"
+        ]
+      },
+      "contains": {
+        "const": "private_key_jwt"
+      },
+      "uniqueItems": true
+    },
+    "documentationUri": {
+      "type": "string",
+      "format": "uri"
+    }
+  },
+  "if": {
+    "properties": {
+      "supported": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "callbackUri",
+      "tokenEndpoint",
+      "supportedVerificationMethods",
+      "supportedTokenEndpointAuthMethods"
+    ]
+  }
+}

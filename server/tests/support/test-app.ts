@@ -36,6 +36,8 @@ export interface TestCaller {
   barred?: string[];
   /** Under each namespace, the only identifiers the caller may publish (Caller.onlyNamesUnder). */
   namedOnly?: Record<string, string[]>;
+  /** The provider and organization every CAD the caller publishes must name (Caller.declaring). */
+  declares?: { providerId: string; organizationId: string };
 }
 
 export function as(caller: TestCaller): string {
@@ -53,6 +55,7 @@ class HeaderAuthenticator implements Authenticator {
     if (c.reach) caller = caller.within({ namespaces: [], domains: [], authorities: [], ...c.reach });
     if (c.barred) caller = caller.notPublishingUnder(c.barred);
     for (const [namespace, ids] of Object.entries(c.namedOnly ?? {})) caller = caller.onlyNamesUnder(namespace, ids);
+    if (c.declares) caller = caller.declaring(c.declares);
     return c.alwaysSees ? caller.alsoSeeing(c.alwaysSees) : caller;
   }
 }
@@ -83,7 +86,7 @@ export class StubEndpointProbe implements EndpointProbe {
 
 export function testContainer(
   db: PrismaClient,
-  options: { inMemoryRateLimits?: boolean; env?: Record<string, string>; txtResolver?: TxtResolver; endpointProbe?: EndpointProbe; mailer?: Mailer } = {},
+  options: { inMemoryRateLimits?: boolean; env?: Record<string, string>; txtResolver?: TxtResolver; endpointProbe?: EndpointProbe; mailer?: Mailer; provisioning?: boolean } = {},
 ): Container {
   return createContainer(loadConfig({ ...process.env, PUBLIC_URL: "https://registry.test", ...options.env }), {
     db,
@@ -94,6 +97,7 @@ export function testContainer(
     endpointProbe: options.endpointProbe ?? new StubEndpointProbe(),
     // Tests never send email.
     mailer: options.mailer ?? new RecordingMailer(),
+    provisioning: options.provisioning,
   });
 }
 

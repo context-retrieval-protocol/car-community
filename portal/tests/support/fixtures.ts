@@ -108,7 +108,7 @@ export function version(overrides: Partial<VersionEntry> = {}): VersionEntry {
 }
 
 export function registryInfo() {
-  return { registryId: REGISTRY_ID, name: "Context Authority Registry", specification: { name: "CAR", schemaVersion: "0.10" }, schemas: [], operations: [] };
+  return { registryId: REGISTRY_ID, name: "Context Authority Registry", specification: { name: "CAR", schemaVersion: "0.12" }, schemas: [], operations: [] };
 }
 
 export function problem(status: number, title: string, detail?: string) {

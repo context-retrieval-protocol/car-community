@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/authority-description-request.schema.json",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.12/authority-description-request.schema.json",
   "title": "CAR Authority Description Request",
   "type": "object",
   "additionalProperties": false,

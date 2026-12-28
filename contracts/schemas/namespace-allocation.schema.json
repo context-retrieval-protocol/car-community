@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/provider-provisioning/0.12/namespace-allocation.schema.json",
+  "title": "CAR Provider Namespace Allocation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "allocationId",
+    "providerId",
+    "tenantId",
+    "organizationId",
+    "allocationType",
+    "permissions",
+    "status",
+    "createdAt"
+  ],
+  "properties": {
+    "allocationId": {
+      "type": "string",
+      "format": "uri"
+    },
+    "providerId": {
+      "type": "string",
+      "format": "uri"
+    },
+    "tenantId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "organizationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "allocationType": {
+      "type": "string",
+      "enum": [
+        "namespace-prefix",
+        "explicit-identifiers"
+      ]
+    },
+    "namespacePrefix": {
+      "type": "string",
+      "minLength": 1,
+      "format": "uri",
+      "pattern": "[:/-]$"
+    },
+    "authorityIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true
+    },
+    "permissions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "registration:create",
+          "registration:update",
+          "registration:read",
+          "registration:withdraw"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "active",
+        "suspended",
+        "revoked"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "allocationType": {
+          "const": "namespace-prefix"
+        }
+      },
+      "required": [
+        "namespacePrefix"
+      ],
+      "not": {
+        "required": [
+          "authorityIds"
+        ]
+      }
+    },
+    {
+      "properties": {
+        "allocationType": {
+          "const": "explicit-identifiers"
+        }
+      },
+      "required": [
+        "authorityIds"
+      ],
+      "not": {
+        "required": [
+          "namespacePrefix"
+        ]
+      }
+    }
+  ]
+}
