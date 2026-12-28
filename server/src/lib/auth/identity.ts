@@ -19,6 +19,19 @@ export function identityFromClaims(claims: Claims, groupsClaim: string): CallerI
   return identity;
 }
 
+/**
+ * True when the claims hold every required value: a claim equal to it, or a list of strings that includes it. A host
+ * whose provider serves many organizations requires the organization's own claim (its id there), so one organization's
+ * people never sign in to another's registry.
+ */
+export function hasRequiredClaims(claims: Claims, required: Readonly<Record<string, string>> | undefined): boolean {
+  if (!required) return true;
+  return Object.entries(required).every(([name, value]) => {
+    const held = claims[name];
+    return held === value || (Array.isArray(held) && held.includes(value));
+  });
+}
+
 /** The scopes an access token carries: the space-separated scope claim, or an scp list. */
 export function scopesOf(claims: Claims): string[] {
   if (typeof claims.scope === "string") return claims.scope.split(" ").filter(Boolean);

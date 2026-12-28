@@ -96,3 +96,54 @@ describe("Caller within a reach (a host's API client)", () => {
     expect(within.reach?.namespaces).toEqual(["acme.example"]);
   });
 });
+
+describe("Caller barred from namespaces (held for someone else)", () => {
+  it("publishes under none of them, administrators included, and under the rest as before", () => {
+    const admin = signedIn("administrator").notPublishingUnder(["rkito.com"]);
+    expect(admin.mayPublishUnder("rkito.com")).toBe(false);
+    expect(admin.mayPublishUnder("acme.example")).toBe(true);
+    const publisher = signedIn("publisher", { namespaces: ["rkito.com", "acme.example"] }).notPublishingUnder(["rkito.com"]);
+    expect(publisher.mayPublishUnder("rkito.com")).toBe(false);
+    expect(publisher.mayPublishUnder("acme.example")).toBe(true);
+  });
+
+  it("still reviews and reads there", () => {
+    const reviewer = signedIn("reviewer").notPublishingUnder(["rkito.com"]);
+    expect(reviewer.mayReviewUnder("rkito.com")).toBe(true);
+    expect(reviewer.listedNamespaces()).toBeUndefined();
+  });
+
+  it("keeps the bar through a reach, a capped role and what it also sees, and adds to it", () => {
+    const barred = signedIn("administrator").notPublishingUnder(["rkito.com"]);
+    expect(barred.within({ namespaces: ["rkito.com"], domains: [], authorities: [] }).mayPublishUnder("rkito.com")).toBe(false);
+    expect(barred.limitedTo("publisher").barredNamespaces).toEqual(["rkito.com"]);
+    expect(barred.alsoSeeing(["urn:car:rkito.com:o1-steering"]).mayPublishUnder("rkito.com")).toBe(false);
+    expect(barred.notPublishingUnder(["rkito.com", "other.example"]).barredNamespaces).toEqual(["rkito.com", "other.example"]);
+    expect(signedIn("administrator").notPublishingUnder([]).barredNamespaces).toBeUndefined();
+  });
+});
+
+describe("Caller limited to some names under a namespace (a provider's names for one organization)", () => {
+  const ids = ["urn:car:rkito.com:o42-steering", "urn:car:rkito.com:o42-architecture"];
+
+  it("publishes those names there, and no other name there", () => {
+    const client = signedIn("publisher", { namespaces: ["rkito.com"] }).onlyNamesUnder("rkito.com", ids);
+    expect(client.mayPublish("urn:car:rkito.com:o42-steering")).toBe(true);
+    expect(client.mayPublish("urn:car:rkito.com:o43-steering")).toBe(false);
+    expect(client.mayPublishUnder("rkito.com")).toBe(true);
+  });
+
+  it("is limited nowhere else, and gains nothing it lacked", () => {
+    const admin = signedIn("administrator").onlyNamesUnder("rkito.com", ids);
+    expect(admin.mayPublish("urn:car:acme.example:anything")).toBe(true);
+    expect(signedIn("reader").onlyNamesUnder("rkito.com", ids).mayPublish("urn:car:rkito.com:o42-steering")).toBe(false);
+    expect(admin.notPublishingUnder(["rkito.com"]).mayPublish("urn:car:rkito.com:o42-steering")).toBe(false);
+  });
+
+  it("keeps the limit through a reach, a capped role and what it also sees", () => {
+    const client = signedIn("publisher", { namespaces: ["rkito.com"] }).onlyNamesUnder("rkito.com", ids);
+    const kept = client.within({ namespaces: ["rkito.com"], domains: [], authorities: [] }).limitedTo("publisher").alsoSeeing(["x"]);
+    expect(kept.mayPublish("urn:car:rkito.com:o42-steering")).toBe(true);
+    expect(kept.mayPublish("urn:car:rkito.com:o43-steering")).toBe(false);
+  });
+});

@@ -32,6 +32,10 @@ export interface TestCaller {
   alwaysSees?: string[];
   /** Calls as no one, with the other fields applied to the anonymous caller. */
   anonymous?: boolean;
+  /** Namespaces the caller may never publish under, whatever its role (Caller.notPublishingUnder). */
+  barred?: string[];
+  /** Under each namespace, the only identifiers the caller may publish (Caller.onlyNamesUnder). */
+  namedOnly?: Record<string, string[]>;
 }
 
 export function as(caller: TestCaller): string {
@@ -47,6 +51,8 @@ class HeaderAuthenticator implements Authenticator {
     const identity = { subject: c.subject ?? `test-${c.role ?? "member"}`, groups: c.groups ?? [], ...(c.name ? { name: c.name } : {}) };
     let caller = c.anonymous ? Caller.anonymous() : Caller.signedIn(identity, c.role ? [c.role] : [], c.namespaces ?? []);
     if (c.reach) caller = caller.within({ namespaces: [], domains: [], authorities: [], ...c.reach });
+    if (c.barred) caller = caller.notPublishingUnder(c.barred);
+    for (const [namespace, ids] of Object.entries(c.namedOnly ?? {})) caller = caller.onlyNamesUnder(namespace, ids);
     return c.alwaysSees ? caller.alsoSeeing(c.alwaysSees) : caller;
   }
 }

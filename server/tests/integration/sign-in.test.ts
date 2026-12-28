@@ -1,6 +1,8 @@
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Express } from "express";
 import { createApp } from "../../src/app.js";
+import { createSignIn } from "../../src/auth/sign-in.js";
 import { loadConfig } from "../../src/config/config.js";
 import { createContainer, type Container } from "../../src/container.js";
 import { testDb } from "../support/database.js";
@@ -63,8 +65,8 @@ class CookieJar {
 }
 
 /** Signs in as a realm user through the provider's own login page; returns the provider's callback query. */
-async function throughProvider(username: string, returnTo = "/"): Promise<string> {
-  const start = await request(app).get(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+async function throughProvider(username: string, returnTo = "/", through: Express = app): Promise<string> {
+  const start = await request(through).get(`/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
   expect(start.status).toBe(302);
   const jar = new CookieJar();
   const page = await fetch(start.headers.location as string, { redirect: "manual" });
@@ -101,6 +103,53 @@ async function agentToken(scope: string): Promise<string> {
   if (!body.access_token) throw new Error(`No token: ${JSON.stringify(body)}`);
   return body.access_token;
 }
+
+/** A registry whose host requires these claim values of every sign-in and token (createSignIn's requiredClaims). */
+function requiring(requiredClaims: Record<string, string>): { container: Container; app: Express } {
+  const container = signInContainer();
+  const parts = createSignIn(
+    { publicUrl: PUBLIC_URL, issuer: ISSUER, clientId: "car-portal", scopes: "openid profile email", groupsClaim: "groups", sessionTtlHours: 8, requiredClaims },
+    db,
+    container.services.access,
+  );
+  container.authenticator = parts.authenticator;
+  container.authRouter = parts.router;
+  return { container, app: createApp(container) };
+}
+
+describe("Claims a host requires of every sign-in and token", () => {
+  it("start a session only for a person who carries them", async () => {
+    const other = requiring({ email: "someone-else@example.test" });
+    const own = requiring({ email: "admin@example.test" });
+    try {
+      const refused = await request(other.app).get(`/auth/callback${await throughProvider("admin", "/", other.app)}`);
+      expect(refused.status).toBe(302);
+      expect(refused.headers.location).toBe("/sign-in-failed");
+      expect(((refused.headers["set-cookie"] as unknown as string[] | undefined) ?? []).join("\n")).not.toContain("car_session=");
+      expect(await db.session.count()).toBe(0);
+
+      const taken = await request(own.app).get(`/auth/callback${await throughProvider("admin", "/", own.app)}`);
+      expect((taken.headers["set-cookie"] as unknown as string[]).join("\n")).toContain("car_session=");
+      expect(await db.session.count()).toBe(1);
+    } finally {
+      await Promise.all([other.container.close(), own.container.close()]);
+    }
+  });
+
+  it("refuse an agent's token without them, and take one with them", async () => {
+    const other = requiring({ azp: "another-client" });
+    const own = requiring({ azp: "car-agent" });
+    try {
+      const token = await agentToken("car.read");
+      const refused = await request(other.app).get("/v1/authorities").set("Authorization", `Bearer ${token}`);
+      expect(refused.status).toBe(401);
+      expect(refused.body.code).toBe("invalid-token");
+      expect((await request(own.app).get("/v1/authorities").set("Authorization", `Bearer ${token}`)).status).toBe(200);
+    } finally {
+      await Promise.all([other.container.close(), own.container.close()]);
+    }
+  });
+});
 
 describe("Portal sign-in with OpenID Connect (F23, N5)", () => {
   it("signs a person in through the provider and returns them to the page they were on", async () => {
