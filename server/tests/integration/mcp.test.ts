@@ -164,7 +164,7 @@ describe("MCP server: tools", () => {
     const result = await client.callTool({ name: "ca_endpoints", arguments: { authorityId: "urn:car:acme.example:nothing" } });
     const error = errorOf(result);
     expect(error.code).toBe("authority-not-found");
-    expect(contracts.specValidator("https://contextauthorityregistry.org/schemas/car/0.10/error.schema.json")(error).ok).toBe(true);
+    expect(contracts.specValidator("https://contextauthorityregistry.org/schemas/car/0.12/error.schema.json")(error).ok).toBe(true);
     await client.close();
   });
 

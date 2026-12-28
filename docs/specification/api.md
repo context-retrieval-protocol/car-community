@@ -1,6 +1,6 @@
 # API specification
 
-Agents use the MCP server at `/mcp`. The portal and automation use REST under `/v1`. Both return the same objects: the MCP tools answer in the [CAR specification](https://claude.ai/artifact/SahgnYeytaaCGc11rqkCtM)'s request and response forms (section 13.9), and REST returns the same forms with a few registry-only fields added. The machine-readable contract is the specification's JSON Schemas in [`contracts/schemas`](../../contracts/schemas/) (schema version 0.10), with [`car-openapi.yaml`](../../contracts/car-openapi.yaml) (OpenAPI 3.1) and [`car-mcp-tools.json`](../../contracts/car-mcp-tools.json) built on them. `GET /v1/registry` lists the schema identifiers the registry supports and how each CAR operation is bound.
+Agents use the MCP server at `/mcp`. The portal and automation use REST under `/v1`. Both return the same objects: the MCP tools answer in the [CAR specification](https://claude.ai/artifact/SahgnYeytaaCGc11rqkCtM)'s request and response forms (section 13.9), and REST returns the same forms with a few registry-only fields added. The machine-readable contract is the specification's JSON Schemas in [`contracts/schemas`](../../contracts/schemas/) (schema version 0.12), with [`car-openapi.yaml`](../../contracts/car-openapi.yaml) (OpenAPI 3.1) and [`car-mcp-tools.json`](../../contracts/car-mcp-tools.json) built on them. `GET /v1/registry` lists the schema identifiers the registry supports and how each CAR operation is bound.
 
 ## Conventions
 

@@ -4,7 +4,7 @@ info:
   version: 1.0.0-draft.7
   description: REST interface for the portal and automation. Agents use the MCP server at /mcp. Implements the CAR
     specification; the CAD and the discovery, description and endpoint payloads use its JSON Schemas (contracts/schemas,
-    version 0.10).
+    version 0.12).
 servers:
 - url: https://car.example.com
 tags:

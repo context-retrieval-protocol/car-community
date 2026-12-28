@@ -287,8 +287,9 @@ export class Contracts {
   }
 
   /** The identifiers of the specification schemas this registry supports (CAR section 22). */
-  schemaIds(): string[] {
-    return [...this.specSchemas.keys()].sort();
+  schemaIds(options: { provisioning?: boolean } = {}): string[] {
+    // The provider provisioning schemas (CAR 14.11) are supported only by a registry that offers provisioning.
+    return [...this.specSchemas.keys()].filter((id) => options.provisioning || !id.includes("/provider-provisioning/")).sort();
   }
 
   /** Checks a value against one of the specification's schemas, by $id (optionally with a #fragment). */

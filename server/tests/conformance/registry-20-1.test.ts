@@ -7,8 +7,9 @@ import { McpTestServer, toolJson } from "../support/mcp-client.js";
 import { AS, as, exampleAuthorities, resetRegistry, seedContext, seedExamples, StubEndpointProbe, testApp, testContainer } from "../support/test-app.js";
 
 /**
- * CAR Working Draft section 19.1, "CAR-Compatible Registry": one test for each thing a registry MUST do, numbered as
- * the specification numbers them. Answers are checked against the specification's own schemas (contracts/schemas),
+ * CAR Working Draft 0.12 section 20.1, "CAR-Compatible Registry" (19.1 in Working Draft 0.10): one test for each thing a
+ * registry MUST do, numbered as the specification numbers them. Item 13 applies only to a registry that advertises
+ * provider provisioning, which this one does not. Answers are checked against the specification's own schemas (contracts/schemas),
  * through REST and through the MCP tools agents use.
  */
 
@@ -19,7 +20,7 @@ const app = testApp(container);
 const mcp = new McpTestServer(app);
 const contracts = Contracts.instance();
 
-const CAR = "https://contextauthorityregistry.org/schemas/car/0.10";
+const CAR = "https://contextauthorityregistry.org/schemas/car/0.12";
 const valid = (schemaId: string, value: unknown) => {
   const result = contracts.specValidator(schemaId)(value);
   return result.ok ? [] : result.issues;
@@ -67,7 +68,7 @@ afterAll(async () => {
   await container.close();
 });
 
-describe("CAR 19.1: a CAR-compatible registry MUST", () => {
+describe("CAR 20.1: a CAR-compatible registry MUST", () => {
   it("1. support the standardized Context Authority Description format", async () => {
     const listed = await request(app).get("/v1/authorities").set(AS, reader);
     expect(listed.body.results.length).toBeGreaterThan(0);

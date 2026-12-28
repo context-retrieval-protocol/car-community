@@ -135,6 +135,8 @@ export interface ContainerOptions {
   endpointProbe?: EndpointProbe;
   /** Where alert emails go; SMTP from the configuration by default, or none when SMTP_URL is unset. */
   mailer?: Mailer;
+  /** The host offers CA Provider provisioning (CAR section 9), so the registry lists its schemas as supported. */
+  provisioning?: boolean;
 }
 
 export function createContainer(config: Config, options: ContainerOptions = {}): Container {
@@ -226,7 +228,7 @@ export function createContainer(config: Config, options: ContainerOptions = {}):
       new RegistrationsRouter(routerDeps, new RegistrationsController(services.registrations)),
       new AuditRouter(routerDeps, new AuditController(services.audit)),
       new SettingsRouter(routerDeps, new SettingsController(settings)),
-      new RegistryRouter(routerDeps, new RegistryController(new RegistryInfoService(contracts, presenter.registryId))),
+      new RegistryRouter(routerDeps, new RegistryController(new RegistryInfoService(contracts, presenter.registryId, { provisioning: options.provisioning }))),
     ],
     mcp,
     mcpRouter: mcpRouter(mcp, discoveryAccess, settings, config.MCP_HOST),

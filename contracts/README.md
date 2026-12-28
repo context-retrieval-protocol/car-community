@@ -4,7 +4,7 @@ The registry's interfaces. They are the single source of truth: the server's req
 
 | File | What it defines |
 |---|---|
-| [`schemas/`](schemas/) | The CAR specification's JSON Schemas (schema version 0.10): the CAD (`cad.schema.json`), the registry interface (`authority-discovery-*`, `authority-description-*`, `endpoint-retrieval-*`, `registration-*`, `error`) and the registration record. Copied unchanged from the specification; never edited by hand. |
+| [`schemas/`](schemas/) | The CAR specification's JSON Schemas (schema version 0.12, Working Draft 0.12): the CAD (`cad.schema.json`), the registry interface (`authority-discovery-*`, `authority-description-*`, `endpoint-retrieval-*`, `registration-*`, `error`), the registration record, and the provider provisioning schemas of section 14.11 (`metadata`, `provider-record`, `provider-registration-*`, `namespace-allocation`, `provisioning-assertion-claims`, `provisioning-token-response`), which this registry loads but uses only when its host offers provisioning. Copied unchanged from the specification; never edited by hand. |
 | [`car-openapi.yaml`](car-openapi.yaml) | The REST API under `/v1` (OpenAPI 3.1, JSON Schema 2020-12). It refers to the schemas above as `./schemas/<file>#<pointer>` and adds only this registry's own operations and fields. |
 | [`car-mcp-tools.json`](car-mcp-tools.json) | The four read-only MCP tools, `ca_discover`, `ca_describe`, `ca_endpoints` and `ca_list_domains`, each bound to its CAR operation and using the specification's request and response schemas. |
 

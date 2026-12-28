@@ -33,8 +33,8 @@ describe("BaseTool", () => {
     const contract = Contracts.instance().tool("ca_list_domains");
     expect(definition).toMatchObject({ name: contract.name, description: contract.description, annotations: contract.annotations, _meta: contract._meta });
     expect(definition.inputSchema.type).toBe("object");
-    expect(Object.keys(definition.inputSchema.$defs as object)).toEqual(["0.10-authority-discovery-request"]);
-    expect(Object.keys(definition.outputSchema.$defs as object)).toEqual(["0.10-authority-discovery-response", "0.10-cad"]);
+    expect(Object.keys(definition.inputSchema.$defs as object)).toEqual(["0.12-authority-discovery-request"]);
+    expect(Object.keys(definition.outputSchema.$defs as object)).toEqual(["0.12-authority-discovery-response", "0.12-cad"]);
   });
 
   it("returns structured content, with the untrusted-data notice in the text", async () => {
@@ -71,7 +71,7 @@ describe("BaseTool", () => {
     }).call(contextFor(), {});
     const error = errorOf(result);
     expect(error).toEqual({ code: "registration-conflict", message: "Busy", retryable: false, correlationId: contextFor().requestId });
-    expect(Contracts.instance().specValidator("https://contextauthorityregistry.org/schemas/car/0.10/error.schema.json")(error).ok).toBe(true);
+    expect(Contracts.instance().specValidator("https://contextauthorityregistry.org/schemas/car/0.12/error.schema.json")(error).ok).toBe(true);
   });
 
   it("names an unknown authority authority-not-found and a rate limit a retryable unavailability", async () => {

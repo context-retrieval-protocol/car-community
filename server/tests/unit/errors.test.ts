@@ -14,7 +14,7 @@ import { Contracts } from "../../src/lib/contracts.js";
 
 const problemSchema = Contracts.instance().schemaValidator("Problem");
 
-const carErrorSchema = Contracts.instance().specValidator("https://contextauthorityregistry.org/schemas/car/0.10/error.schema.json");
+const carErrorSchema = Contracts.instance().specValidator("https://contextauthorityregistry.org/schemas/car/0.12/error.schema.json");
 
 describe("CAR error codes (CAR 13.9.6)", () => {
   it.each([

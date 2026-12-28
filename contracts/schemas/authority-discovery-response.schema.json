@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/authority-discovery-response.schema.json",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.12/authority-discovery-response.schema.json",
   "title": "CAR Authority Discovery Response",
   "type": "object",
   "additionalProperties": false,
@@ -32,7 +32,7 @@
             ]
           },
           "cad": {
-            "$ref": "https://contextauthorityregistry.org/schemas/cad/0.10/cad.schema.json"
+            "$ref": "https://contextauthorityregistry.org/schemas/cad/0.12/cad.schema.json"
           },
           "summary": {
             "type": "object",

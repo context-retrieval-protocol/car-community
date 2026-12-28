@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextauthorityregistry.org/schemas/provider-provisioning/0.12/provisioning-token-response.schema.json",
+  "title": "CAR Provisioning Token Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tenantId",
+    "organizationId",
+    "allocation",
+    "client",
+    "endpoints"
+  ],
+  "properties": {
+    "tenantId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "organizationId": {
+      "type": "string",
+      "format": "uri"
+    },
+    "allocation": {
+      "$ref": "https://contextauthorityregistry.org/schemas/provider-provisioning/0.12/namespace-allocation.schema.json"
+    },
+    "client": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clientId",
+        "tokenEndpointAuthMethod",
+        "tokenEndpoint"
+      ],
+      "properties": {
+        "clientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "tokenEndpointAuthMethod": {
+          "type": "string",
+          "enum": [
+            "private_key_jwt",
+            "client_secret_basic"
+          ]
+        },
+        "tokenEndpoint": {
+          "type": "string",
+          "format": "uri"
+        },
+        "clientSecret": {
+          "type": "string",
+          "minLength": 22,
+          "maxLength": 512
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "tokenEndpointAuthMethod": {
+                "const": "client_secret_basic"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "clientSecret"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "clientSecret"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "endpoints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "registration"
+      ],
+      "properties": {
+        "registration": {
+          "type": "string",
+          "format": "uri"
+        },
+        "mcp": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    }
+  }
+}

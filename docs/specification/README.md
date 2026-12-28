@@ -9,4 +9,4 @@ What this implementation is built to. The code follows these documents; when the
 | [`contracts/car-openapi.yaml`](../../contracts/car-openapi.yaml) | The REST contract (OpenAPI 3.1) |
 | [`contracts/car-mcp-tools.json`](../../contracts/car-mcp-tools.json) | The four MCP tools |
 
-Both implement the [CAR specification](https://claude.ai/artifact/SahgnYeytaaCGc11rqkCtM) as updated on 2026-12-23, whose JSON Schemas (CAD and registry interface, schema version 0.10) are in [`contracts/schemas`](../../contracts/schemas/). It replaced [Working Draft 0.3](https://github.com/context-retrieval-protocol/car-specification), which published no schemas.
+Both implement the [CAR specification](https://claude.ai/artifact/SahgnYeytaaCGc11rqkCtM) as updated on 2026-12-23, whose JSON Schemas (CAD and registry interface, schema version 0.10, moved to Working Draft 0.12's version 0.12 on 2026-12-28) are in [`contracts/schemas`](../../contracts/schemas/). It replaced [Working Draft 0.3](https://github.com/context-retrieval-protocol/car-specification), which published no schemas.

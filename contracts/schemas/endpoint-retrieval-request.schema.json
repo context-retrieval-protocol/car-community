@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/endpoint-retrieval-request.schema.json",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.12/endpoint-retrieval-request.schema.json",
   "title": "CAR Endpoint Retrieval Request",
   "type": "object",
   "additionalProperties": false,

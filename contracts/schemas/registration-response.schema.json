@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/registration-response.schema.json",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.12/registration-response.schema.json",
   "title": "CAR Registration Response",
   "type": "object",
   "additionalProperties": false,

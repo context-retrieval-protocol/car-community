@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/registration-request.schema.json",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.12/registration-request.schema.json",
   "title": "CAR Registration Request",
   "type": "object",
   "additionalProperties": false,
@@ -17,7 +17,7 @@
       ]
     },
     "cad": {
-      "$ref": "https://contextauthorityregistry.org/schemas/cad/0.10/cad.schema.json"
+      "$ref": "https://contextauthorityregistry.org/schemas/cad/0.12/cad.schema.json"
     },
     "expectedVersion": {
       "type": "string",

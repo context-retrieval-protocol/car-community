@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://contextauthorityregistry.org/schemas/car/0.10/error.schema.json",
+  "$id": "https://contextauthorityregistry.org/schemas/car/0.12/error.schema.json",
   "title": "CAR Error",
   "type": "object",
   "additionalProperties": false,
