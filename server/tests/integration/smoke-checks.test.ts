@@ -206,3 +206,29 @@ describe("Smoke checks against a running registry", () => {
     expect(results[0]!.detail).toContain("did not answer");
   });
 });
+
+describe("smokeTarget with a bearer token (a registry whose discovery needs one)", () => {
+  it("sends the token to the registry's and the MCP endpoint's origins, and to no other", async () => {
+    const seen: { host: string; authorization?: string }[] = [];
+    const recorder = () => createServer((req, res) => {
+      seen.push({ host: req.headers.host ?? "", ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}) });
+      res.writeHead(200).end("{}");
+    });
+    const [registryServer, mcpServer, otherServer] = [recorder(), recorder(), recorder()];
+    aliases.push(registryServer, mcpServer, otherServer);
+    const [registryUrl, mcpUrl, otherUrl] = await Promise.all([listen(registryServer), listen(mcpServer), listen(otherServer)]);
+    const t = smokeTarget(registryUrl.href, { mcp: new URL("/mcp", mcpUrl).href, aliases: [otherUrl.href], bearer: "token-1" });
+    await t.fetch(new URL("/v1/authorities", registryUrl), { headers: { accept: "application/json" } });
+    await t.fetch(new Request(new URL("/mcp", mcpUrl)));
+    await t.fetch(new URL("/authorities", otherUrl));
+    expect(seen).toEqual([
+      { host: registryUrl.host, authorization: "Bearer token-1" },
+      { host: mcpUrl.host, authorization: "Bearer token-1" },
+      { host: otherUrl.host },
+    ]);
+    // Without one, nothing is added.
+    seen.length = 0;
+    await smokeTarget(registryUrl.href).fetch(new URL("/readyz", registryUrl));
+    expect(seen).toEqual([{ host: registryUrl.host }]);
+  });
+});

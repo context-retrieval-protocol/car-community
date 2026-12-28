@@ -6,7 +6,8 @@ import { addressUnder } from "../lib/public-address.js";
 /**
  * Checks that a deployed registry works from the outside, as its users reach it: the portal loads, REST discovery
  * answers within the contract, an MCP client calls ca_discover, and each alias hostname redirects to the registry.
- * Read-only: it changes nothing in the registry. Discovery must be open to anonymous callers on the target.
+ * Read-only: it changes nothing in the registry. Discovery must be open to anonymous callers on the target, or the
+ * target carries a bearer token, which every request to the registry's and the MCP address's origins then sends.
  */
 export interface SmokeTarget {
   /** Where the portal and the REST API are served, e.g. https://registry.example.org */
@@ -18,14 +19,30 @@ export interface SmokeTarget {
   fetch: typeof fetch;
 }
 
-/** A target from the command's addresses: MCP under the registry's address (path kept) unless given. Throws on one that is not http(s). */
-export function smokeTarget(registry: string, options: { mcp?: string; aliases?: string[] } = {}): SmokeTarget {
+/**
+ * A target from the command's addresses: MCP under the registry's address (path kept) unless given. Throws on one that
+ * is not http(s). With a bearer token, requests to the registry's and the MCP address's origins carry it, and no other.
+ */
+export function smokeTarget(registry: string, options: { mcp?: string; aliases?: string[]; bearer?: string } = {}): SmokeTarget {
   const registryUrl = httpAddress(registry, "The registry address");
+  const mcpUrl = options.mcp ? httpAddress(options.mcp, "--mcp") : addressUnder(registryUrl, "mcp");
   return {
     registryUrl,
-    mcpUrl: options.mcp ? httpAddress(options.mcp, "--mcp") : addressUnder(registryUrl, "mcp"),
+    mcpUrl,
     aliasUrls: (options.aliases ?? []).map((a) => httpAddress(a, "--alias")),
-    fetch: globalThis.fetch,
+    fetch: options.bearer ? withBearer(options.bearer, [registryUrl.origin, mcpUrl.origin]) : globalThis.fetch,
+  };
+}
+
+/** fetch that adds Authorization: Bearer <token> to requests to these origins only. */
+function withBearer(token: string, origins: string[]): typeof fetch {
+  return (input, init = {}) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (!origins.includes(url.origin)) return globalThis.fetch(input, init);
+    const headers = new Headers(input instanceof Request ? input.headers : undefined);
+    for (const [name, value] of new Headers(init.headers)) headers.set(name, value);
+    headers.set("authorization", `Bearer ${token}`);
+    return globalThis.fetch(input, { ...init, headers });
   };
 }
 
@@ -102,7 +119,7 @@ const portal: SmokeCheck = {
   },
 };
 
-/** An anonymous listing answers, and its body is what the contract says. */
+/** A listing answers, and its body is what the contract says. */
 const discovery: SmokeCheck = {
   name: () => "REST discovery answers",
   async run(target) {

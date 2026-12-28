@@ -17,3 +17,4 @@ export { createSignIn, type SignIn, type SignInOptions } from "./auth/sign-in.js
 export { type Claims, hasRequiredClaims } from "./lib/auth/identity.js";
 export { addressUnder } from "./lib/public-address.js";
 export { BadRequestError, ForbiddenError, UnauthorizedError } from "./lib/errors.js";
+export { runSmokeChecks, type SmokeCheck, SmokeFailure, type SmokeResult, smokeChecks, type SmokeTarget, smokeTarget } from "./smoke/smoke-checks.js";
