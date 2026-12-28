@@ -160,7 +160,7 @@ docker run --rm ghcr.io/context-retrieval-protocol/car-community:<commit> node d
 | An MCP client calls ca_discover | The official MCP client connects on the current protocol revision, is offered every tool of the contract and calls `ca_discover` without an error |
 | An alias redirects | Each `--alias` answers with a permanent redirect to the same path and query on the registry |
 
-Every check runs even when an earlier one fails; the command exits 1 if any failed. Discovery must be open to anonymous callers on the target. From a checkout, `npm run smoke:dev --workspace server -- <url> ...` runs the same checks.
+Every check runs even when an earlier one fails; the command exits 1 if any failed. Discovery must be open to anonymous callers on the target. On a registry whose discovery needs a token, put an access token in `CAR_SMOKE_BEARER` (`docker run -e CAR_SMOKE_BEARER ...`): every request to the registry and the MCP endpoint then carries it, and none to an alias. It is read from the environment so that it never appears on a command line. From a checkout, `npm run smoke:dev --workspace server -- <url> ...` runs the same checks.
 
 ## Health
 
