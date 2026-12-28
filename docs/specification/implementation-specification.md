@@ -1,6 +1,6 @@
 # Context Authority Registry: implementation specification
 
-Version 1 is one service and one database. It lets publishers register Context Authorities, lets people browse them in a portal, and lets agents discover them through four read-only MCP tools. It implements the [CAR specification](https://claude.ai/artifact/SahgnYeytaaCGc11rqkCtM) of 2026-12-23 and its JSON Schemas (version 0.10). The interfaces are in [api.md](api.md) and the contract files in [`contracts/`](../../contracts/).
+Version 1 is one service and one database. It lets publishers register Context Authorities, lets people browse them in a portal, and lets agents discover them through four read-only MCP tools. It implements the [CAR specification](https://claude.ai/artifact/SahgnYeytaaCGc11rqkCtM) of 2026-12-23 and its JSON Schemas (version 0.12 since 2026-12-28). The interfaces are in [api.md](api.md) and the contract files in [`contracts/`](../../contracts/).
 
 > **Agreed changes since this specification was written (2026-12-21):** the service uses Express rather than Fastify, following the route, validator, controller and service layering described in [DEVELOPING.md](../../DEVELOPING.md); database access uses Prisma. Everything else stands as written.
 
@@ -159,7 +159,7 @@ The numbers are proposed starting targets for a registry inside one organization
 | N12 | Devices | Current Chrome, Edge, Firefox and Safari, from 390 px wide |
 | N13 | Observability | OpenTelemetry traces, metrics and structured logs. Health and readiness endpoints. |
 | N14 | Compatibility | REST changes within `/v1` only add. Support the current MCP version and the one before it. |
-| N15 | Quality | Contract tests against the OpenAPI file and tool schemas, plus one test per “MUST” in draft section 19.1 |
+| N15 | Quality | Contract tests against the OpenAPI file and tool schemas, plus one test per “MUST” in draft section 20.1 (19.1 before Working Draft 0.11) |
 | N16 | Deployment | One container image and one PostgreSQL database. Runs with Docker Compose or Kubernetes. |
 
 ## Portal pages
