@@ -9,7 +9,9 @@ const USAGE = `Checks a deployed registry from the outside. Read-only.
   --mcp           the MCP endpoint (default: <registry-url>/mcp)
   --alias         a hostname that must redirect permanently to the registry; repeat for more
 
-Discovery must be open to anonymous callers on the target. Exits 1 when any check fails.
+Discovery must be open to anonymous callers on the target, or CAR_SMOKE_BEARER holds an access token, which every
+request to the registry and the MCP endpoint then carries (an environment variable, so the token is never on a command
+line). Exits 1 when any check fails.
 `;
 
 function target(argv: string[]): SmokeTarget {
@@ -22,7 +24,8 @@ function target(argv: string[]): SmokeTarget {
     process.stdout.write(USAGE);
     process.exit(values.help ? 0 : 2);
   }
-  return smokeTarget(positionals[0]!, { ...(values.mcp ? { mcp: values.mcp } : {}), aliases: values.alias ?? [] });
+  const bearer = process.env.CAR_SMOKE_BEARER;
+  return smokeTarget(positionals[0]!, { ...(values.mcp ? { mcp: values.mcp } : {}), aliases: values.alias ?? [], ...(bearer ? { bearer } : {}) });
 }
 
 async function main(): Promise<void> {
