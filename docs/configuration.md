@@ -36,6 +36,8 @@ Sign-in is off until `OIDC_ISSUER` is set: every caller is then anonymous, and o
 | `OIDC_AUDIENCE` | `PUBLIC_URL` | The audience agents' access tokens must name. Tokens for any other audience are refused. |
 | `SESSION_TTL_HOURS` | `8` | How long a portal session lasts before the person signs in again (1 to 168) |
 | `INITIAL_ADMINISTRATOR_GROUP` | none | A group given the administrator role at start while no group holds it, so the first administrator can sign in and assign the rest |
+| `ORGANIZATION_NAME` | none | The organization the registry belongs to, for example `Acme Corporation`. Signed-in people see it under the portal's title and in their Account panel; anonymous visitors never do. Unset: not shown. |
+| `OIDC_PROVIDER_NAME` | none | A short name for the identity provider, for example `Okta`, shown as "Signed in with" in the Account panel. Unset: that row is left out. |
 
 ## Alerts
 

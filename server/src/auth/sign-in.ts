@@ -8,7 +8,7 @@ import { SessionCookie } from "../lib/auth/session-cookie.js";
 import { addressUnder } from "../lib/public-address.js";
 import { SessionRepository } from "../repositories/session.repository.js";
 import { SignInService } from "../services/sign-in/sign-in.service.js";
-import { AuthController } from "./auth.controller.js";
+import { AuthController, type PortalAbout } from "./auth.controller.js";
 import { authRouter } from "./auth.router.js";
 
 /** One registry's sign-in with one OpenID Connect provider. */
@@ -34,6 +34,11 @@ export interface SignInOptions {
   requiredClaims?: Readonly<Record<string, string>>;
   /** See SignInSettings.onSessionStarted. */
   onSessionStarted?: (session: { tokenHash: string; claims: Claims }) => Promise<void>;
+  /**
+   * The organization's name and the provider's, which /auth/session tells signed-in people (never anonymous visitors).
+   * Called on every request for the session, so a host may read them live.
+   */
+  about?: () => PortalAbout | Promise<PortalAbout>;
 }
 
 /** The parts sign-in is made of: what the container and the HTTP application use. */
@@ -82,7 +87,7 @@ export function createSignIn(options: SignInOptions, db: PrismaClient, roles: Ro
     service,
     cookie,
     authenticator,
-    router: authRouter(new AuthController(service, cookie, resource)),
+    router: authRouter(new AuthController(service, cookie, resource, options.about)),
     resource,
     resourceMetadataUrl: addressUnder(options.publicUrl, ".well-known/oauth-protected-resource").href,
   };

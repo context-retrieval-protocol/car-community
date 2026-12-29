@@ -50,6 +50,10 @@ const ConfigSchema = z.object({
   OIDC_GROUPS_CLAIM: z.string().min(1).default("groups"),
   /** How long a portal session lasts before the person signs in again. */
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(8),
+  /** The organization this registry belongs to, shown to signed-in people in the portal. Unset: not shown. */
+  ORGANIZATION_NAME: z.string().trim().min(1).optional(),
+  /** A short name for the identity provider (for example Okta), shown in the portal's Account panel. Unset: not shown. */
+  OIDC_PROVIDER_NAME: z.string().trim().min(1).optional(),
   /** Group given the administrator role at start when no group has it yet, so the first administrator can sign in. */
   INITIAL_ADMINISTRATOR_GROUP: z.string().min(1).optional(),
 

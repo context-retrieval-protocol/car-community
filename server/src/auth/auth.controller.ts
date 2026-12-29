@@ -1,6 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import type { SessionCookie } from "../lib/auth/session-cookie.js";
-import { ROLE_SCOPES, ROLES } from "../lib/caller.js";
+import { ROLE_SCOPES, ROLES, type RoleGrant } from "../lib/caller.js";
 import { NotFoundError } from "../lib/errors.js";
 import type { SignInService } from "../services/sign-in/sign-in.service.js";
 
@@ -15,6 +15,21 @@ export interface PortalSession {
   role?: string;
   /** Namespaces the person may publish under. */
   namespaces?: string[];
+  /** The organization this registry belongs to, when the host names it. */
+  organization?: string;
+  /** A short name for the identity provider the person signed in with, when the host names it. */
+  provider?: string;
+  /** When the portal session began and when it ends (ISO 8601); a bearer token has neither. */
+  signedInAt?: string;
+  expiresAt?: string;
+  /** Each role the person holds, and the group it comes from. */
+  roleGrants?: RoleGrant[];
+}
+
+/** What a host tells signed-in people about the registry: the organization's name and the provider's. */
+export interface PortalAbout {
+  organization?: string;
+  provider?: string;
 }
 
 type Handler = (req: Request, res: Response) => Promise<void>;
@@ -29,6 +44,8 @@ export class AuthController {
     private readonly cookie: SessionCookie,
     /** This registry as an OAuth protected resource, and the provider that issues its tokens. */
     private readonly resource?: { resource: string; issuer: string },
+    /** The organization's and the provider's names, shown to signed-in people only. */
+    private readonly about?: () => PortalAbout | Promise<PortalAbout>,
   ) {}
 
   /** RFC 9728 metadata: where an MCP client finds the provider that issues tokens for this registry. */
@@ -50,6 +67,15 @@ export class AuthController {
       if (caller.identity?.email) body.email = caller.identity.email;
       if (caller.highestRole) body.role = caller.highestRole;
       body.namespaces = caller.publisherNamespaces.filter((n) => !caller.barredNamespaces?.includes(n));
+      const about = this.about ? await this.about() : {};
+      if (about.organization) body.organization = about.organization;
+      if (about.provider) body.provider = about.provider;
+      const session = caller.identity?.session;
+      if (session) {
+        body.signedInAt = session.startedAt.toISOString();
+        body.expiresAt = session.expiresAt.toISOString();
+      }
+      body.roleGrants = caller.roleGrants.map((g) => ({ role: g.role, group: g.group, ...(g.namespace ? { namespace: g.namespace } : {}) }));
     }
     res.set("Cache-Control", "no-store").json(body);
   });

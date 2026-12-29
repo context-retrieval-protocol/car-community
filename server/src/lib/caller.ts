@@ -32,6 +32,15 @@ export interface CallerIdentity {
   email?: string;
   /** Group names from the identity provider (N10: the only personal data kept besides name and email). */
   groups: string[];
+  /** When the portal session began and when it ends. Only a portal session has one; a bearer token has none. */
+  session?: { startedAt: Date; expiresAt: Date };
+}
+
+/** A role a caller holds, and the group whose role assignment gives it; a publisher role names its namespace. */
+export interface RoleGrant {
+  role: Role;
+  group: string;
+  namespace?: string;
 }
 
 /**
@@ -60,6 +69,8 @@ export class Caller {
     readonly roles: ReadonlySet<Role>,
     /** Namespaces this caller may publish under (F24). */
     readonly publisherNamespaces: readonly string[],
+    /** The role assignments that give the roles: which group each role comes from. Empty for none. */
+    readonly roleGrants: readonly RoleGrant[],
     /** The authorities this caller is limited to; undefined for no limit. */
     readonly reach?: Reach,
     /** Authorities this caller sees whatever its reach, its role or their visibility level; undefined for none. */
@@ -78,7 +89,7 @@ export class Caller {
   within(reach: Reach): Caller {
     const copy = (list: readonly string[]) => Object.freeze([...new Set(list)]);
     const frozen: Reach = Object.freeze({ namespaces: copy(reach.namespaces), domains: copy(reach.domains), authorities: copy(reach.authorities) });
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, frozen, this.alwaysSees, this.barredNamespaces, this.namedOnly, this.declares, this.prefixedOnly);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.roleGrants, frozen, this.alwaysSees, this.barredNamespaces, this.namedOnly, this.declares, this.prefixedOnly);
   }
 
   /**
@@ -88,7 +99,7 @@ export class Caller {
    */
   alsoSeeing(authorityIds: readonly string[]): Caller {
     const sees = Object.freeze([...new Set([...(this.alwaysSees ?? []), ...authorityIds])]);
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, sees, this.barredNamespaces, this.namedOnly, this.declares, this.prefixedOnly);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.roleGrants, this.reach, sees, this.barredNamespaces, this.namedOnly, this.declares, this.prefixedOnly);
   }
 
   /**
@@ -98,7 +109,7 @@ export class Caller {
   notPublishingUnder(namespaces: readonly string[]): Caller {
     if (!namespaces.length) return this;
     const barred = Object.freeze([...new Set([...(this.barredNamespaces ?? []), ...namespaces])]);
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, barred, this.namedOnly, this.declares, this.prefixedOnly);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.roleGrants, this.reach, this.alwaysSees, barred, this.namedOnly, this.declares, this.prefixedOnly);
   }
 
   /**
@@ -109,7 +120,7 @@ export class Caller {
   onlyNamesUnder(namespace: string, authorityIds: readonly string[], prefixes: readonly string[] = []): Caller {
     const named = Object.freeze({ ...this.namedOnly, [namespace]: Object.freeze([...new Set(authorityIds)]) });
     const prefixed = Object.freeze({ ...this.prefixedOnly, [namespace]: Object.freeze([...new Set(prefixes)]) });
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, this.barredNamespaces, named, this.declares, prefixed);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.roleGrants, this.reach, this.alwaysSees, this.barredNamespaces, named, this.declares, prefixed);
   }
 
   /**
@@ -118,7 +129,7 @@ export class Caller {
    */
   declaring(declaration: Declaration): Caller {
     const frozen = Object.freeze({ ...declaration });
-    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly, frozen, this.prefixedOnly);
+    return new Caller(this.identity, this.roles, this.publisherNamespaces, this.roleGrants, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly, frozen, this.prefixedOnly);
   }
 
   /** What a CAD must declare for this caller to publish it, as [JSON Pointer, problem] pairs; none when it may. */
@@ -155,16 +166,18 @@ export class Caller {
   }
 
   static anonymous(): Caller {
-    return new Caller(undefined, new Set(), []);
+    return new Caller(undefined, new Set(), [], []);
   }
 
   /** Work the registry does itself, such as the seed import, recorded in the audit log as system:<name>. */
   static system(name: string): Caller {
-    return new Caller({ subject: `system:${name}`, groups: [] }, new Set(["administrator"]), []);
+    return new Caller({ subject: `system:${name}`, groups: [] }, new Set(["administrator"]), [], []);
   }
 
-  static signedIn(identity: CallerIdentity, roles: Iterable<Role>, publisherNamespaces: Iterable<string> = []): Caller {
-    return new Caller(identity, new Set(roles), [...new Set(publisherNamespaces)]);
+  /** A signed-in caller. Grants name the group each role comes from (the portal's Account panel shows them). */
+  static signedIn(identity: CallerIdentity, roles: Iterable<Role>, publisherNamespaces: Iterable<string> = [], grants: readonly RoleGrant[] = []): Caller {
+    const frozen = Object.freeze(grants.map((g) => Object.freeze({ role: g.role, group: g.group, ...(g.namespace ? { namespace: g.namespace } : {}) })));
+    return new Caller(identity, new Set(roles), [...new Set(publisherNamespaces)], frozen);
   }
 
   get isAnonymous(): boolean {
@@ -209,7 +222,7 @@ export class Caller {
     if (maximum && best && RANK[best] > RANK[maximum]) roles.push(maximum);
     const capped = new Set(roles);
     const namespaces = maximum && RANK[maximum] >= RANK.publisher ? this.publisherNamespaces : [];
-    return new Caller(this.identity, capped, namespaces, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly, this.declares, this.prefixedOnly);
+    return new Caller(this.identity, capped, namespaces, this.roleGrants, this.reach, this.alwaysSees, this.barredNamespaces, this.namedOnly, this.declares, this.prefixedOnly);
   }
 
   /**
