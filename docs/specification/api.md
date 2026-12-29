@@ -69,7 +69,7 @@ A draft belongs to the namespace of its identifier, which it needs from the star
 | Check | Passes when |
 | --- | --- |
 | `schema` | The CAD matches the specification's CAD schema and its capability rules, and `scope.limitations` or `scope.exclusions` says what the authority does not cover |
-| `identifier` | It has the form `urn:car:<namespace>:<name>` (the namespace a lower-case domain name; the name 1 to 64 letters of either case, digits, `-` and `_`, no `-` at either end, as in `urn:car:rkito.com:7dfF8O6mC0Sy4-tmOzjyx-steering`) and no other authority or open draft uses it. Identifiers are compared exactly, case included. |
+| `identifier` | It has the form `urn:car:<namespace>:<name>` (the namespace a lower-case domain name; the name 1 to 64 letters of either case, digits, `-` and `_`, not ending with `-`, as in `urn:car:rkito.com:7dfF8O6mC0Sy4-tmOzjyx-steering`) and no other authority or open draft uses it. Identifiers are compared exactly, case included. |
 | `namespace` | The namespace is registered, its control proved, and the caller may publish under it |
 | `endpoint` | Every endpoint answers over HTTPS. One request each: the name is looked up once and every address must be public (no private, loopback, link-local or metadata addresses), no redirect is followed, five seconds at most. Any HTTP answer counts. |
 | `selector` | An endpoint another authority also lists has an `authoritySelector` |

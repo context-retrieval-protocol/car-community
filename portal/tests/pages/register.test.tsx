@@ -197,20 +197,20 @@ describe("Register page (F9, F10)", () => {
     expect(tracking.callsTo("PUT", /^\/v1\/drafts\/d1$/)[0]?.headers?.["if-match"]).toBe('"1"');
   });
 
-  it("saves a name with upper case and underscores, as a CA Provider names its organizations' authorities", async () => {
+  it("saves a name with upper case, underscores and a leading hyphen, as a CA Provider names its organizations' authorities", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { fake, saved } = registry();
     renderRoute("/registrations/new", fake);
     await screen.findByRole("heading", { level: 1, name: "Register an authority" });
-    type("Short identifier", "7dfF8O6mC0Sy4-tmOzjyx_A-steering");
-    expect(screen.getByText("urn:car:acme.example:7dfF8O6mC0Sy4-tmOzjyx_A-steering")).toBeInTheDocument();
+    type("Short identifier", "-dfF8O6mC0Sy4-tmOzjyx_A-steering");
+    expect(screen.getByText("urn:car:acme.example:-dfF8O6mC0Sy4-tmOzjyx_A-steering")).toBeInTheDocument();
     expect(screen.queryByText(/^Letters, digits, hyphens and underscores/)).not.toBeInTheDocument();
     await act(async () => vi.advanceTimersByTime(1600));
     await waitFor(() => expect(saved).toHaveLength(1));
-    expect(saved[0]).toMatchObject({ body: { cad: { authorityId: "urn:car:acme.example:7dfF8O6mC0Sy4-tmOzjyx_A-steering" } } });
+    expect(saved[0]).toMatchObject({ body: { cad: { authorityId: "urn:car:acme.example:-dfF8O6mC0Sy4-tmOzjyx_A-steering" } } });
   });
 
-  it.each(["steering.v2", "-steering", "steering-", "org:steering", `A${"b".repeat(63)}Z`])("does not save the name %s", async (shortId) => {
+  it.each(["steering.v2", "-", "steering-", "org:steering", `A${"b".repeat(63)}Z`])("does not save the name %s", async (shortId) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { fake, saved } = registry();
     renderRoute("/registrations/new", fake);
@@ -218,7 +218,7 @@ describe("Register page (F9, F10)", () => {
     type("Short identifier", shortId);
     await act(async () => vi.advanceTimersByTime(3000));
     expect(saved).toHaveLength(0);
-    expect(screen.getByText("Letters, digits, hyphens and underscores, at most 64, not beginning or ending with a hyphen.")).toBeInTheDocument();
+    expect(screen.getByText("Letters, digits, hyphens and underscores, at most 64, not ending with a hyphen.")).toBeInTheDocument();
   });
 
   it("does not save before the identifier is complete, and says so", async () => {
@@ -230,7 +230,7 @@ describe("Register page (F9, F10)", () => {
     type("Short identifier", "Not Valid");
     await act(async () => vi.advanceTimersByTime(3000));
     expect(saved).toHaveLength(0);
-    expect(screen.getByText("Letters, digits, hyphens and underscores, at most 64, not beginning or ending with a hyphen.")).toBeInTheDocument();
+    expect(screen.getByText("Letters, digits, hyphens and underscores, at most 64, not ending with a hyphen.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
     // Enter in a field submits the form: still nothing is saved.
     await act(async () => fireEvent.submit(field("Name").closest("form") as HTMLFormElement));

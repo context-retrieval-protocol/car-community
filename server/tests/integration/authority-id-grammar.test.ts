@@ -7,8 +7,8 @@ import { AS, as, exampleAuthorities, expectContract, resetRegistry, seedExamples
 /**
  * The name part of an authority identifier takes letters of either case, digits, hyphens and underscores, so a CA
  * Provider can name authorities after its organizations' ids (urn:car:<provider domain>:<organization id>-<name>).
- * Everything else about the form stays: the urn:car scheme, a lower-case domain name, 1 to 64 characters, no hyphen at
- * either end. Identifiers and prefixes are compared exactly.
+ * Everything else about the form stays: the urn:car scheme, a lower-case domain name, 1 to 64 characters, not ending
+ * with a hyphen (a leading hyphen is allowed: an organization id can begin with one). Identifiers and prefixes are compared exactly.
  */
 const db = testDb();
 const probe = new StubEndpointProbe();
@@ -61,6 +61,7 @@ describe("Authority identifiers: the name part (REST registration)", () => {
     ["upper case only", "urn:car:rkito.com:STEERING"],
     ["underscores, also at either end", "urn:car:rkito.com:_o_42_steering_"],
     ["one character", "urn:car:rkito.com:Q"],
+    ["a leading hyphen (an organization id beginning with -)", "urn:car:rkito.com:-tmOzjyx7dfF8O6mC0Sy4-steering"],
     ["64 characters", `urn:car:rkito.com:A${"b".repeat(62)}Z`],
   ])("accepts %s", async (_label, authorityId) => {
     const res = await register(authorityId);
@@ -73,7 +74,7 @@ describe("Authority identifiers: the name part (REST registration)", () => {
     ["a tilde in the name", "urn:car:rkito.com:steering~2"],
     ["a colon in the name", "urn:car:rkito.com:org:steering"],
     ["a plus in the name", "urn:car:rkito.com:steering+2"],
-    ["a leading hyphen", "urn:car:rkito.com:-steering"],
+    ["a hyphen alone", "urn:car:rkito.com:-"],
     ["a trailing hyphen", "urn:car:rkito.com:steering-"],
     ["an empty name", "urn:car:rkito.com:"],
     ["65 characters", `urn:car:rkito.com:A${"b".repeat(63)}Z`],

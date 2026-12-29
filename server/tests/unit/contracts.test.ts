@@ -84,6 +84,7 @@ describe("Contracts: request checks", () => {
       "urn:car:rkito.com:7dfF8O6mC0Sy4-tmOzjyx-steering",
       "urn:car:rkito.com:_o42_",
       "urn:car:rkito.com:Q",
+      "urn:car:rkito.com:-tmOzjyx-steering",
       `urn:car:rkito.com:A${"b".repeat(62)}Z`,
     ]) {
       expect(check(id).ok, id).toBe(true);
@@ -93,7 +94,7 @@ describe("Contracts: request checks", () => {
       "urn:car:rkito.com:steering.v2",
       "urn:car:rkito.com:steering~2",
       "urn:car:rkito.com:org:steering",
-      "urn:car:rkito.com:-steering",
+      "urn:car:rkito.com:-",
       "urn:car:rkito.com:steering-",
       "urn:car:rkito.com:",
       `urn:car:rkito.com:A${"b".repeat(63)}Z`,
