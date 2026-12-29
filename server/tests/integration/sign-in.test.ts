@@ -162,7 +162,50 @@ describe("Portal sign-in with OpenID Connect (F23, N5)", () => {
 
     const cookie = setCookie.split(";")[0] as string;
     const session = await request(app).get("/auth/session").set("Cookie", cookie);
-    expect(session.body).toEqual({ signInAvailable: true, signedIn: true, name: "Ada Admin", email: "admin@example.test", role: "administrator", namespaces: [] });
+    expect(session.body).toEqual({
+      signInAvailable: true,
+      signedIn: true,
+      name: "Ada Admin",
+      email: "admin@example.test",
+      role: "administrator",
+      namespaces: [],
+      signedInAt: expect.any(String),
+      expiresAt: expect.any(String),
+      roleGrants: [{ role: "administrator", group: "car-administrators" }],
+    });
+  });
+
+  it("tells a signed-in person the organization, the provider, the session's times and the group of each role", async () => {
+    const named = signInContainer({ ORGANIZATION_NAME: "Acme Corporation", OIDC_PROVIDER_NAME: "Keycloak" });
+    const namedApp = createApp(named);
+    try {
+      const before = Date.now();
+      const done = await request(namedApp).get(`/auth/callback${await throughProvider("publisher", "/", namedApp)}`);
+      const cookie = (done.headers["set-cookie"] as unknown as string[]).find((c) => c.startsWith("car_session="))?.split(";")[0] as string;
+      const session = await request(namedApp).get("/auth/session").set("Cookie", cookie);
+      expect(session.body).toMatchObject({
+        signedIn: true,
+        name: "Paul Publisher",
+        role: "publisher",
+        organization: "Acme Corporation",
+        provider: "Keycloak",
+        roleGrants: [{ role: "publisher", group: "car-publishers", namespace: "acme.example" }],
+      });
+      const row = await db.session.findFirstOrThrow();
+      expect(session.body.signedInAt).toBe(row.createdAt.toISOString());
+      expect(session.body.expiresAt).toBe(row.expiresAt.toISOString());
+      expect(Date.parse(session.body.signedInAt)).toBeGreaterThanOrEqual(before - 1000);
+      expect(Date.parse(session.body.expiresAt) - Date.parse(session.body.signedInAt)).toBeGreaterThan(8 * 3600_000 - 5000);
+
+      expect((await request(namedApp).get("/auth/session")).body).toEqual({ signInAvailable: true, signedIn: false });
+      const token = await agentToken("car.publish");
+      const agent = await request(namedApp).get("/auth/session").set("Authorization", `Bearer ${token}`);
+      expect(agent.body).toMatchObject({ signedIn: true, organization: "Acme Corporation", roleGrants: [{ role: "publisher", group: "car-publishers", namespace: "acme.example" }] });
+      expect(agent.body).not.toHaveProperty("signedInAt");
+      expect(agent.body).not.toHaveProperty("expiresAt");
+    } finally {
+      await named.close();
+    }
   });
 
   it("keeps only a hash of the session token, with name, email and groups (N10)", async () => {

@@ -8,6 +8,11 @@ export interface SessionRow {
   expiresAt: Date;
 }
 
+/** A stored session, with when it began. */
+export interface LiveSessionRow extends SessionRow {
+  createdAt: Date;
+}
+
 export interface SignInRequestRow {
   codeVerifier: string;
   nonce: string;
@@ -21,10 +26,10 @@ export class SessionRepository extends BaseRepository {
   }
 
   /** The session, if it exists and has not expired. */
-  async findLive(tokenHash: string, now: Date): Promise<SessionRow | undefined> {
+  async findLive(tokenHash: string, now: Date): Promise<LiveSessionRow | undefined> {
     const row = await this.client.session.findUnique({
       where: { tokenHash },
-      select: { subject: true, name: true, email: true, groups: true, expiresAt: true },
+      select: { subject: true, name: true, email: true, groups: true, createdAt: true, expiresAt: true },
     });
     return row && row.expiresAt > now ? row : undefined;
   }

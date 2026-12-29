@@ -29,7 +29,7 @@ export class AccessService extends BaseService implements RoleSource {
   async callerFor(identity: CallerIdentity): Promise<Caller> {
     const held = await this.assignments.forGroups(identity.groups);
     const namespaces = held.filter((a) => a.role === "publisher" && a.namespace).map((a) => a.namespace as string);
-    return Caller.signedIn(identity, held.map((a) => a.role), namespaces);
+    return Caller.signedIn(identity, held.map((a) => a.role), namespaces, held.map((a) => ({ role: a.role, group: a.group, ...(a.namespace ? { namespace: a.namespace } : {}) })));
   }
 
   async list(_ctx: RequestContext, page: PageRequest): Promise<RoleAssignmentPage> {

@@ -256,6 +256,10 @@ function signIn(config: Config, db: PrismaClient, roles: AccessService): SignIn 
       groupsClaim: config.OIDC_GROUPS_CLAIM,
       sessionTtlHours: config.SESSION_TTL_HOURS,
       origins: config.CORS_ORIGINS,
+      about: () => ({
+        ...(config.ORGANIZATION_NAME ? { organization: config.ORGANIZATION_NAME } : {}),
+        ...(config.OIDC_PROVIDER_NAME ? { provider: config.OIDC_PROVIDER_NAME } : {}),
+      }),
     },
     db,
     roles,

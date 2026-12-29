@@ -81,7 +81,7 @@ export class SignInService implements SessionLookup {
   async identityForSession(token: string): Promise<CallerIdentity | undefined> {
     const row = await this.sessions.findLive(SignInService.hash(token), this.now());
     if (!row) return undefined;
-    const identity: CallerIdentity = { subject: row.subject, groups: row.groups };
+    const identity: CallerIdentity = { subject: row.subject, groups: row.groups, session: { startedAt: row.createdAt, expiresAt: row.expiresAt } };
     if (row.name) identity.name = row.name;
     if (row.email) identity.email = row.email;
     return identity;

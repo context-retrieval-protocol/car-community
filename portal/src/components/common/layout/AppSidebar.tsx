@@ -12,16 +12,22 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { isCurrent, type MenuSection } from "@/app/menu";
+import { useSession } from "@/hooks/use-session";
 import { SessionPanel } from "./SessionPanel";
 
-/** The main navigation: a column beside the page, a sheet from the menu button on phones. Who is signed in sits at its foot. */
+/**
+ * The main navigation: a column beside the page, a sheet from the menu button on phones. The organization's name, when
+ * the registry tells it to the signed-in person, sits under the title; who is signed in sits at its foot.
+ */
 export function AppSidebar({ title, sections }: { title: string; sections: MenuSection[] }) {
   const { pathname } = useLocation();
   const { setOpenMobile } = useSidebar();
+  const organization = useSession().data?.organization;
   return (
     <Sidebar className="border-r border-sidebar-border">
       <SidebarHeader className="px-[22px] pt-5 pb-0">
         <div className="font-semibold text-foreground">{title}</div>
+        {organization && <div className="truncate text-sm text-muted-foreground">{organization}</div>}
       </SidebarHeader>
       <SidebarContent className="px-3 pt-5">
         <nav aria-label="Main" className="flex flex-col gap-5">

@@ -12,6 +12,43 @@ export interface PortalSession {
   role?: Role;
   /** Namespaces this person may publish under. */
   namespaces: string[];
+  /** The organization this registry belongs to, when the registry names it. */
+  organization?: string;
+  /** The identity provider the person signed in with, when the registry names it. */
+  provider?: string;
+  /** When the session began and when it ends (ISO 8601). */
+  signedInAt?: string;
+  expiresAt?: string;
+  /** Each role the person holds, and the group it comes from. */
+  roleGrants: RoleGrant[];
+}
+
+/** A role, and the group whose role assignment gives it; a publisher role names its namespace. */
+export interface RoleGrant {
+  role: Role;
+  group: string;
+  namespace?: string;
+}
+
+/** The registry's answer is read defensively: a field of the wrong type, or empty, is left out. */
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+function instant(value: unknown): string | undefined {
+  return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : undefined;
+}
+
+function grants(value: unknown): RoleGrant[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown) => {
+    if (typeof item !== "object" || item === null) return [];
+    const fields = item as Record<string, unknown>;
+    const group = text(fields.group);
+    const namespace = text(fields.namespace);
+    if (!isRole(fields.role) || !group) return [];
+    return [{ role: fields.role, group, ...(namespace ? { namespace } : {}) }];
+  });
 }
 
 export interface SessionServiceOptions {
@@ -34,14 +71,25 @@ export class SessionService {
   }
 
   async current(): Promise<PortalSession> {
-    const body = await this.request<Partial<PortalSession> & { role?: unknown }>("GET", "/auth/session");
+    const body = await this.request<Record<string, unknown>>("GET", "/auth/session");
+    const name = text(body.name);
+    const email = text(body.email);
+    const organization = text(body.organization);
+    const provider = text(body.provider);
+    const signedInAt = instant(body.signedInAt);
+    const expiresAt = instant(body.expiresAt);
     return {
       signInAvailable: body.signInAvailable === true,
       signedIn: body.signedIn === true,
-      ...(body.name ? { name: body.name } : {}),
-      ...(body.email ? { email: body.email } : {}),
+      ...(name ? { name } : {}),
+      ...(email ? { email } : {}),
       ...(isRole(body.role) ? { role: body.role } : {}),
-      namespaces: Array.isArray(body.namespaces) ? body.namespaces : [],
+      namespaces: Array.isArray(body.namespaces) ? body.namespaces.filter((n): n is string => typeof n === "string") : [],
+      ...(organization ? { organization } : {}),
+      ...(provider ? { provider } : {}),
+      ...(signedInAt ? { signedInAt } : {}),
+      ...(expiresAt ? { expiresAt } : {}),
+      roleGrants: grants(body.roleGrants),
     };
   }
 
