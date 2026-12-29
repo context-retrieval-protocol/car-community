@@ -1503,10 +1503,11 @@ components:
   schemas:
     AuthorityId:
       type: string
-      pattern: ^urn:car:[a-z0-9]([a-z0-9.-]*[a-z0-9])?:[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$
+      pattern: ^urn:car:[a-z0-9]([a-z0-9.-]*[a-z0-9])?:[A-Za-z0-9_-]{0,63}[A-Za-z0-9_]$
       examples:
       - urn:car:acme.example:architecture
-      description: "This registry's identifier format, urn:car:<namespace>:<name>: the rule a new registration must follow."
+      - urn:car:rkito.com:7dfF8O6mC0Sy4-tmOzjyx-steering
+      description: "This registry's identifier format, urn:car:<namespace>:<name>: the rule a new registration must follow. The namespace is a domain name in lower case; the name is 1 to 64 letters (either case), digits, hyphens and underscores, not ending with a hyphen (it may begin with one: an organization id can). Identifiers are compared exactly: no case folding."
     McpEndpoint:
       $ref: ./schemas/cad.schema.json#/$defs/mcpEndpoint
     Visibility:
