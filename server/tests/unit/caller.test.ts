@@ -163,6 +163,14 @@ describe("Caller limited to prefixes under a namespace (CAR 9.4)", () => {
     expect(client.mayPublish("urn:car:rkito.com:o420-code")).toBe(false);
   });
 
+  it("compares a prefix with upper case and _ in its organization id exactly too", () => {
+    const mixed = signedIn("publisher", { namespaces: ["rkito.com"] }).onlyNamesUnder("rkito.com", [], ["urn:car:rkito.com:7dfF8O6mC0Sy4-tmOzjyx_A-"]);
+    expect(mixed.mayPublish("urn:car:rkito.com:7dfF8O6mC0Sy4-tmOzjyx_A-steering")).toBe(true);
+    expect(mixed.mayPublish("urn:car:rkito.com:7dff8o6mc0sy4-tmozjyx_a-steering")).toBe(false);
+    expect(mixed.mayPublish("urn:car:rkito.com:7DFF8O6MC0SY4-TMOZJYX_A-steering")).toBe(false);
+    expect(mixed.mayPublish("urn:car:rkito.com:7dfF8O6mC0Sy4-tmOzjyx-A-steering")).toBe(false);
+  });
+
   it("keeps the prefixes through a reach, a capped role, a bar and a declaration", () => {
     const kept = client
       .within({ namespaces: ["rkito.com"], domains: [], authorities: [] })

@@ -77,6 +77,35 @@ describe("Contracts: request checks", () => {
     expect(check({ level: "everyone" }).ok).toBe(false);
   });
 
+  it("checks authority identifiers: a lower-case domain, then a name of letters of either case, digits, - and _", () => {
+    const check = contracts.schemaValidator("AuthorityId");
+    for (const id of [
+      "urn:car:acme.example:architecture",
+      "urn:car:rkito.com:7dfF8O6mC0Sy4-tmOzjyx-steering",
+      "urn:car:rkito.com:_o42_",
+      "urn:car:rkito.com:Q",
+      `urn:car:rkito.com:A${"b".repeat(62)}Z`,
+    ]) {
+      expect(check(id).ok, id).toBe(true);
+    }
+    for (const id of [
+      "urn:car:rkito.com:7dfF8O6mC0Sy4 tmOzjyx-steering",
+      "urn:car:rkito.com:steering.v2",
+      "urn:car:rkito.com:steering~2",
+      "urn:car:rkito.com:org:steering",
+      "urn:car:rkito.com:-steering",
+      "urn:car:rkito.com:steering-",
+      "urn:car:rkito.com:",
+      `urn:car:rkito.com:A${"b".repeat(63)}Z`,
+      "urn:cad:rkito.com:steering",
+      "URN:CAR:rkito.com:steering",
+      "urn:car:Rkito.com:steering",
+      "urn:car:rkito_com:steering",
+    ]) {
+      expect(check(id).ok, id).toBe(false);
+    }
+  });
+
   it("checks response bodies for contract tests", () => {
     const check = contracts.responseValidator("listDomains", 200);
     expect(check({ items: [{ id: "urn:car:domain:architecture", name: "Architecture", description: "Decisions", authorityCount: 2 }], completeness: "complete" }).ok).toBe(true);

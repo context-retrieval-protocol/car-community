@@ -32,7 +32,8 @@ import {
 
 /** How long the form waits after the last change before it saves the draft and checks it again. */
 export const AUTOSAVE_MS = 1500;
-const SHORT_ID = /^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$/;
+/** The name part of an identifier, as the contract AuthorityId pattern has it: letters of either case, digits, hyphens and underscores, no hyphen at either end. */
+const SHORT_ID = /^[A-Za-z0-9_]([A-Za-z0-9_-]{0,62}[A-Za-z0-9_])?$/;
 
 /** A labelled field with its hint or error: errors come from the checks, by the field's path in the CAD. */
 function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: (props: { id: string; "aria-invalid"?: true; "aria-describedby"?: string }) => ReactNode }) {
@@ -248,7 +249,7 @@ function RegisterForm({ initial: given, formKey, namespaces }: { initial?: Initi
                     </NativeSelect>
                   )}
                 </Field>
-                <Field label="Short identifier" hint={form.shortId && !ready ? "Lower-case letters, digits and hyphens." : undefined}>
+                <Field label="Short identifier" hint={form.shortId && !ready ? "Letters, digits, hyphens and underscores, at most 64, not beginning or ending with a hyphen." : undefined}>
                   {(p) => <Input {...p} value={form.shortId} onChange={(e) => update({ shortId: e.target.value })} autoComplete="off" disabled={initial?.identityFixed} />}
                 </Field>
               </Pair>
